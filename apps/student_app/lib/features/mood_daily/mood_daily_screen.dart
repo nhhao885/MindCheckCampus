@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
+import '../../app/theme.dart';
 import '../../shared/models.dart';
 
 class DailyAndMoodHubScreen extends ConsumerStatefulWidget {
@@ -24,6 +25,34 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
     super.dispose();
   }
 
+  int _computeCheckInStreak(List<MoodEntryModel> entries) {
+    if (entries.isEmpty) return 0;
+    final dayKeys = entries
+        .map((e) => DateTime(
+              e.recordedAt.year,
+              e.recordedAt.month,
+              e.recordedAt.day,
+            ))
+        .toSet()
+        .toList()
+      ..sort((a, b) => b.compareTo(a));
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final diffFromToday = today.difference(dayKeys.first).inDays;
+    if (diffFromToday > 1) return 0;
+
+    int streak = 1;
+    for (int i = 1; i < dayKeys.length; i++) {
+      if (dayKeys[i - 1].difference(dayKeys[i]).inDays == 1) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
   String _interactiveButtonLabel(String activityId) {
     if (activityId == 'act_01') return 'Mở đồng hồ thở 2 phút';
     if (activityId == 'act_03') return 'Thực hành Grounding 5-4-3-2-1';
@@ -35,7 +64,7 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
         .read(mindCheckProvider.notifier)
         .updateActivityStatus(act.activityId, 'in_progress');
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
@@ -135,7 +164,7 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = ref.watch(mindCheckProvider);
-    final moodOptions = [
+    const moodOptions = [
       {'label': '🌟 Rất tích cực', 'level': 5},
       {'label': '😊 Ổn định', 'level': 4},
       {'label': '😐 Hơi mệt', 'level': 3},
@@ -146,6 +175,7 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
     final completedCount = appState.dailyActivities
         .where((a) => a.status == 'completed')
         .length;
+    final streakDays = _computeCheckInStreak(appState.moodEntries);
 
     final avgEnergy = appState.moodEntries.isEmpty
         ? 0.0
@@ -156,12 +186,79 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 780),
+        constraints: const BoxConstraints(maxWidth: 800),
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Header nhịp sống & Streak
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.healingTeal, Color(0xFF399E96)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Nhịp cảm xúc hằng ngày',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Đã ghi nhận ${appState.moodEntries.length} lần check-in • Hoàn thành $completedCount/${appState.dailyActivities.length} bài CBT',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          '🔥 $streakDays ngày',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const Text(
+                          'Chuỗi check-in',
+                          style: TextStyle(color: Colors.white70, fontSize: 10.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Card Check-in nhanh
             Card(
-              color: Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -169,13 +266,19 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                   children: [
                     const Text(
                       'Check-in cảm xúc hôm nay',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.slateText,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     const Text(
                       'Dành 5 giây lắng nghe cảm xúc hiện tại của chính mình.',
-                      style: TextStyle(fontSize: 13, color: Colors.black54),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.portalMutedText,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Wrap(
@@ -200,7 +303,6 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                       decoration: const InputDecoration(
                         labelText:
                             'Ghi chú thêm về điều bạn đang nghĩ (tùy chọn)',
-                        border: OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -233,14 +335,18 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
               ),
             ),
             const SizedBox(height: 16),
+
             const Text(
               'Hoạt động đồng hành & Bài tập tự hỗ trợ CBT (S11–S12)',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 17.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.slateText,
+              ),
             ),
             const SizedBox(height: 8),
             ...appState.dailyActivities.map(
               (act) => Card(
-                color: Colors.white,
                 margin: const EdgeInsets.only(bottom: 10),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -254,8 +360,9 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                             child: Text(
                               act.title,
                               style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15.5,
+                                color: AppColors.slateText,
                               ),
                             ),
                           ),
@@ -263,8 +370,8 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                           Chip(
                             visualDensity: VisualDensity.compact,
                             backgroundColor: act.status == 'completed'
-                                ? const Color(0xFFE6FCF5)
-                                : const Color(0xFFEDF2FF),
+                                ? AppColors.riskLowBg
+                                : AppColors.healingTealSoft,
                             label: Text(
                               act.status == 'completed'
                                   ? 'Đã hoàn thành'
@@ -283,8 +390,8 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                           child: Text(
                             '• $s',
                             style: const TextStyle(
-                              fontSize: 13.5,
-                              color: Colors.black87,
+                              fontSize: 13.2,
+                              color: AppColors.slateText,
                             ),
                           ),
                         ),
@@ -292,16 +399,17 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                       if (act.lastPracticeSummary != null) ...[
                         const SizedBox(height: 8),
                         Container(
+                          width: double.infinity,
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE6FCF5),
+                            color: AppColors.riskLowBg,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
                             '✓ Lần thực hành gần nhất: ${act.lastPracticeSummary}',
                             style: const TextStyle(
                               fontSize: 12.5,
-                              color: Color(0xFF087F5B),
+                              color: AppColors.healingTeal,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -313,8 +421,7 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                         runSpacing: 8,
                         children: [
                           FilledButton.icon(
-                            onPressed: () =>
-                                _openInteractiveActivityModal(act),
+                            onPressed: () => _openInteractiveActivityModal(act),
                             icon:
                                 const Icon(Icons.play_arrow_rounded, size: 18),
                             label: Text(_interactiveButtonLabel(act.activityId)),
@@ -334,7 +441,9 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                             onPressed: () => ref
                                 .read(mindCheckProvider.notifier)
                                 .updateActivityStatus(
-                                    act.activityId, 'skipped'),
+                                  act.activityId,
+                                  'skipped',
+                                ),
                             child: const Text('Bỏ qua hôm nay'),
                           ),
                         ],
@@ -347,7 +456,6 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
             if (appState.activityPracticeLogs.isNotEmpty) ...[
               const SizedBox(height: 8),
               Card(
-                color: Colors.white,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -356,7 +464,10 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                       const Text(
                         'Lịch sử thực hành Thử thách & CBT gần đây',
                         style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.slateText,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       ...appState.activityPracticeLogs.take(5).map(
@@ -364,12 +475,17 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                               padding: const EdgeInsets.only(bottom: 6),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.task_alt_rounded,
-                                      size: 16, color: Color(0xFF0CA678)),
+                                  const Icon(
+                                    Icons.task_alt_rounded,
+                                    size: 16,
+                                    color: AppColors.riskLow,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
-                                    child: Text(log,
-                                        style: const TextStyle(fontSize: 13)),
+                                    child: Text(
+                                      log,
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -381,8 +497,9 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
               ),
             ],
             const SizedBox(height: 8),
+
+            // Nhật ký cảm xúc & Tổng kết tuần (T13)
             Card(
-              color: Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -390,29 +507,37 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                   children: [
                     const Text(
                       'Nhật ký cảm xúc & Tổng kết tuần của bạn',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.slateText,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     if (appState.moodEntries.isEmpty)
                       const Text(
                         'Chưa có dữ liệu check-in trong tuần này. Hãy chọn một biểu tượng cảm xúc ở phía trên để bắt đầu theo dõi nhé.',
-                        style: TextStyle(color: Colors.black54),
+                        style: TextStyle(color: AppColors.portalMutedText),
                       )
                     else ...[
                       if (appState.moodEntries.length < 3)
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFFBEB),
+                            color: AppColors.riskMediumBg,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFFDE68A)),
+                            border: Border.all(
+                              color: AppColors.riskMedium.withValues(alpha: 0.35),
+                            ),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.info_outline_rounded,
-                                  color: Color(0xFFD97706), size: 20),
+                              const Icon(
+                                Icons.info_outline_rounded,
+                                color: AppColors.riskMedium,
+                                size: 20,
+                              ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
@@ -431,7 +556,7 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEDF2FF),
+                            color: AppColors.healingTealSoft,
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
@@ -440,7 +565,9 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                               Text(
                                 'Tổng kết tuần: Bạn đã thực hiện ${appState.moodEntries.length} lần check-in cảm xúc và hoàn thành $completedCount bài tập tự chăm sóc.',
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w600),
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.slateText,
+                                ),
                               ),
                               const SizedBox(height: 8),
                               Row(
@@ -448,19 +575,20 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                                   const Text(
                                     'Mức cân bằng trung bình:',
                                     style: TextStyle(
-                                        fontSize: 12.5, color: Colors.black54),
+                                      fontSize: 12.5,
+                                      color: AppColors.portalMutedText,
+                                    ),
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(8),
                                       child: LinearProgressIndicator(
-                                        value:
-                                            (avgEnergy / 5.0).clamp(0.1, 1.0),
+                                        value: (avgEnergy / 5.0).clamp(0.1, 1.0),
                                         minHeight: 10,
                                         color: avgEnergy >= 3.5
-                                            ? const Color(0xFF0CA678)
-                                            : const Color(0xFFF59E0B),
+                                            ? AppColors.riskLow
+                                            : AppColors.riskMedium,
                                         backgroundColor: Colors.white,
                                       ),
                                     ),
@@ -469,15 +597,14 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                                   Text(
                                     '${avgEnergy.toStringAsFixed(1)}/5.0',
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
+                                      fontWeight: FontWeight.w800,
                                       fontSize: 12.5,
-                                      color: Color(0xFF3B5BDB),
+                                      color: AppColors.healingTeal,
                                     ),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 12),
-                              // Biểu đồ cột trực quan 7 lần check-in gần nhất
                               SizedBox(
                                 height: 74,
                                 child: Row(
@@ -489,13 +616,13 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                                       .toList()
                                       .reversed
                                       .map((entry) {
-                                    final barH =
-                                        (entry.moodLevel / 5.0 * 44).clamp(10.0, 44.0);
+                                    final barH = (entry.moodLevel / 5.0 * 44)
+                                        .clamp(10.0, 44.0);
                                     final col = entry.moodLevel >= 4
-                                        ? const Color(0xFF0CA678)
+                                        ? AppColors.riskLow
                                         : (entry.moodLevel == 3
-                                            ? const Color(0xFF3B5BDB)
-                                            : const Color(0xFFF59E0B));
+                                            ? AppColors.healingTeal
+                                            : AppColors.healingAccentAmber);
                                     return Column(
                                       mainAxisAlignment: MainAxisAlignment.end,
                                       children: [
@@ -540,16 +667,20 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                           ),
                           ChoiceChip(
                             visualDensity: VisualDensity.compact,
-                            label: const Text('Tích cực (🌟/😊)',
-                                style: TextStyle(fontSize: 12)),
+                            label: const Text(
+                              'Tích cực (🌟/😊)',
+                              style: TextStyle(fontSize: 12),
+                            ),
                             selected: _moodFilter == 'POSITIVE',
                             onSelected: (_) =>
                                 setState(() => _moodFilter = 'POSITIVE'),
                           ),
                           ChoiceChip(
                             visualDensity: VisualDensity.compact,
-                            label: const Text('Cần lắng nghe (😐/😟/😔)',
-                                style: TextStyle(fontSize: 12)),
+                            label: const Text(
+                              'Cần lắng nghe (😐/😟/😔)',
+                              style: TextStyle(fontSize: 12),
+                            ),
                             selected: _moodFilter == 'LOW',
                             onSelected: (_) =>
                                 setState(() => _moodFilter = 'LOW'),
@@ -565,12 +696,12 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                         (e) => ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: CircleAvatar(
-                            backgroundColor: const Color(0xFFEDF2FF),
+                            backgroundColor: AppColors.healingTealSoft,
                             child: Text(e.moodChoice.characters.first),
                           ),
                           title: Text(
                             e.moodChoice,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           subtitle: Text(
                             e.optionalNote.isEmpty
@@ -598,7 +729,6 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
   }
 }
 
-/// S11: Đồng hồ đếm ngược 2 phút chuẩn Thở vuông 4-4-4-4 (Box Breathing)
 class _BreathingExerciseModal extends StatefulWidget {
   final DailyActivityModel activity;
   final ValueChanged<String> onCompleted;
@@ -666,8 +796,6 @@ class _BreathingExerciseModalState extends State<_BreathingExerciseModal> {
 
   @override
   Widget build(BuildContext context) {
-    // Chu kỳ 16s chuẩn Box Breathing:
-    // 0..3: Hít vào (4s), 4..7: Giữ hơi (4s), 8..11: Thở ra (4s), 12..15: Thả lỏng nghỉ (4s)
     final cycleSec = _elapsedSeconds % 16;
     final phaseCount = 4 - (cycleSec % 4);
     String phaseTitle;
@@ -677,19 +805,19 @@ class _BreathingExerciseModalState extends State<_BreathingExerciseModal> {
     if (cycleSec < 4) {
       phaseTitle = 'Hít vào nhẹ nhàng ($phaseCount giây)';
       circleSize = 160;
-      circleColor = const Color(0xFF3B5BDB);
+      circleColor = AppColors.healingTeal;
     } else if (cycleSec < 8) {
       phaseTitle = 'Giữ hơi thở êm ($phaseCount giây)';
       circleSize = 168;
-      circleColor = const Color(0xFF0CA678);
+      circleColor = AppColors.riskLow;
     } else if (cycleSec < 12) {
       phaseTitle = 'Thở ra từ từ ($phaseCount giây)';
       circleSize = 116;
-      circleColor = const Color(0xFF5C7CFA);
+      circleColor = const Color(0xFF399E96);
     } else {
       phaseTitle = 'Thả lỏng vai & nghỉ ($phaseCount giây)';
       circleSize = 112;
-      circleColor = const Color(0xFF0D9488);
+      circleColor = AppColors.healingAccentAmber;
     }
 
     final mins = (_remainingSeconds ~/ 60).toString().padLeft(2, '0');
@@ -708,7 +836,7 @@ class _BreathingExerciseModalState extends State<_BreathingExerciseModal> {
           children: [
             Text(
               widget.activity.title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
@@ -716,8 +844,8 @@ class _BreathingExerciseModalState extends State<_BreathingExerciseModal> {
               'Đồng hồ đếm ngược 2 phút: $mins:$secs',
               style: const TextStyle(
                 fontSize: 21,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF3B5BDB),
+                fontWeight: FontWeight.w800,
+                color: AppColors.healingTeal,
               ),
               textAlign: TextAlign.center,
             ),
@@ -782,7 +910,6 @@ class _BreathingExerciseModalState extends State<_BreathingExerciseModal> {
   }
 }
 
-/// Bài tập tương tác Grounding 5-4-3-2-1 kết nối thực tại giảm lo âu cấp tính
 class _GroundingFiveStepModal extends StatefulWidget {
   final DailyActivityModel activity;
   final ValueChanged<String> onCompleted;
@@ -802,32 +929,32 @@ class _GroundingFiveStepModal extends StatefulWidget {
 class _GroundingFiveStepModalState extends State<_GroundingFiveStepModal> {
   final List<bool> _checked = [false, false, false, false, false];
 
-  static const List<Map<String, String>> _sensorySteps = [
-    {
-      'badge': '5',
-      'title': 'Nhìn quanh và gọi tên 5 đồ vật bạn đang thấy',
-      'hint': 'VD: Mặt bàn gỗ, cốc nước, tán cây ngoài cửa sổ...',
-    },
-    {
-      'badge': '4',
-      'title': 'Chạm nhẹ và cảm nhận 4 bề mặt xung quanh',
-      'hint': 'VD: Vải áo, mặt sàn dưới bàn chân, lưng ghế...',
-    },
-    {
-      'badge': '3',
-      'title': 'Lắng nghe 3 âm thanh tự nhiên gần hoặc xa',
-      'hint': 'VD: Tiếng quạt quay, tiếng gió, nhịp thở của mình...',
-    },
-    {
-      'badge': '2',
-      'title': 'Nhận diện 2 mùi hương hoặc luồng không khí',
-      'hint': 'VD: Hương trà, mùi sách vở, không khí mát...',
-    },
-    {
-      'badge': '1',
-      'title': 'Nói thầm 1 điều bạn trân trọng ở bản thân hôm nay',
-      'hint': 'VD: "Cảm ơn mình vì hôm nay vẫn đang kiên trì cố gắng."',
-    },
+  static const List<List<String>> _sensorySteps = [
+    [
+      '5',
+      'Nhìn quanh và gọi tên 5 đồ vật bạn đang thấy',
+      'VD: Mặt bàn gỗ, cốc nước, tán cây ngoài cửa sổ...',
+    ],
+    [
+      '4',
+      'Chạm nhẹ và cảm nhận 4 bề mặt xung quanh',
+      'VD: Vải áo, mặt sàn dưới bàn chân, lưng ghế...',
+    ],
+    [
+      '3',
+      'Lắng nghe 3 âm thanh tự nhiên gần hoặc xa',
+      'VD: Tiếng quạt quay, tiếng gió, nhịp thở của mình...',
+    ],
+    [
+      '2',
+      'Nhận diện 2 mùi hương hoặc luồng không khí',
+      'VD: Hương trà, mùi sách vở, không khí mát...',
+    ],
+    [
+      '1',
+      'Nói thầm 1 điều bạn trân trọng ở bản thân hôm nay',
+      'VD: "Cảm ơn mình vì hôm nay vẫn đang kiên trì cố gắng."',
+    ],
   ];
 
   @override
@@ -848,12 +975,15 @@ class _GroundingFiveStepModalState extends State<_GroundingFiveStepModal> {
           children: [
             Text(
               widget.activity.title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 4),
             Text(
               'Tích chọn từng giác quan khi bạn đã thực hiện xong ($doneCount/5 bước):',
-              style: const TextStyle(color: Colors.black54, fontSize: 13),
+              style: const TextStyle(
+                color: AppColors.portalMutedText,
+                fontSize: 13,
+              ),
             ),
             const SizedBox(height: 12),
             ...List.generate(_sensorySteps.length, (idx) {
@@ -864,15 +994,18 @@ class _GroundingFiveStepModalState extends State<_GroundingFiveStepModal> {
                 value: _checked[idx],
                 onChanged: (v) => setState(() => _checked[idx] = v ?? false),
                 title: Text(
-                  '${item['badge']} • ${item['title']}',
+                  '${item[0]} • ${item[1]}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
                 subtitle: Text(
-                  item['hint']!,
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  item[2],
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.portalMutedText,
+                  ),
                 ),
               );
             }),
@@ -901,7 +1034,6 @@ class _GroundingFiveStepModalState extends State<_GroundingFiveStepModal> {
   }
 }
 
-/// S12: Form 3 bước tương tác cho bài tập CBT
 class _CbtThreeStepFormModal extends StatefulWidget {
   final DailyActivityModel activity;
   final void Function(String summary, String reframedThought) onCompleted;
@@ -946,19 +1078,18 @@ class _CbtThreeStepFormModalState extends State<_CbtThreeStepFormModal> {
           children: [
             Text(
               widget.activity.title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 4),
             const Text(
               'Thực hành 3 bước bóc tách suy nghĩ tự động theo liệu pháp CBT:',
-              style: TextStyle(color: Colors.black54, fontSize: 13),
+              style: TextStyle(color: AppColors.portalMutedText, fontSize: 13),
             ),
             const Divider(height: 22),
             TextField(
               controller: _situationCtrl,
               decoration: const InputDecoration(
                 labelText: 'Bước 1: Tình huống thực tế đang khiến bạn bận tâm',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
@@ -966,7 +1097,6 @@ class _CbtThreeStepFormModalState extends State<_CbtThreeStepFormModal> {
               controller: _thoughtCtrl,
               decoration: const InputDecoration(
                 labelText: 'Bước 2: Suy nghĩ tự động tiêu cực vừa xuất hiện',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
@@ -975,7 +1105,6 @@ class _CbtThreeStepFormModalState extends State<_CbtThreeStepFormModal> {
               decoration: const InputDecoration(
                 labelText:
                     'Bước 3: Góc nhìn thay thế cân bằng & hành động nhỏ',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 18),

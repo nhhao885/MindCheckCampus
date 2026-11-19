@@ -28,7 +28,7 @@ void main() {
         ),
       );
 
-      // 1. Kiểm tra không báo động giả (No false positive) với cụm từ "từ từ" trong bài tập thở
+      // 1. Không báo động giả với cụm từ "từ từ" trong bài tập thở
       await notifier.sendChatMessage(
         'Em đang tập hít vào nhẹ và thở ra tu tu nhưng tim vẫn hơi đập nhanh.',
       );
@@ -36,7 +36,7 @@ void main() {
       expect(breathingReply.suggestedAction == 'open_safety_support', isFalse);
       expect(breathingReply.text.toLowerCase(), contains('mình'));
 
-      // 2. Kiểm tra chủ đề cô đơn / nhớ nhà của sinh viên
+      // 2. Chủ đề cô đơn / nhớ nhà của sinh viên
       await notifier.sendChatMessage(
         'Hôm nay ở ký túc xá em thấy cô đơn và lạc lõng quá.',
       );
@@ -44,7 +44,7 @@ void main() {
       expect(lonelyReply.suggestedAction == 'open_safety_support', isFalse);
       expect(lonelyReply.text, isNotEmpty);
 
-      // 3. Kiểm tra phát hiện nguy cơ cao tiếng Việt KHÔNG DẤU (R3 Safety Layer)
+      // 3. Phát hiện nguy cơ cao tiếng Việt KHÔNG DẤU (R3 Safety Layer)
       await notifier.sendChatMessage(
         'Em be tac qua khong muon song nua',
       );
@@ -81,7 +81,6 @@ void main() {
           .screeningTools
           .firstWhere((t) => t.toolId == 'PHQ-9');
 
-      // Trường hợp 1: Tổng điểm thấp (2/27) và câu 9 = 0 -> Không cảnh báo nguy cơ cao
       final lowRes = notifier.submitScreeningAnswers(
         tool: phq9,
         answers: const [1, 0, 1, 0, 0, 0, 0, 0, 0],
@@ -90,7 +89,6 @@ void main() {
       expect(lowRes.requiresAttention, isFalse);
       expect(lowRes.levelLabel, contains('tối thiểu'));
 
-      // Trường hợp 2: Tổng điểm thấp (1/27) NHƯNG câu số 9 (ý nghĩ tự hại) = 1 -> Bắt buộc requiresAttention = true + 115/111 (R3)
       final item9AlertRes = notifier.submitScreeningAnswers(
         tool: phq9,
         answers: const [0, 0, 0, 0, 0, 0, 0, 0, 1],
@@ -103,13 +101,13 @@ void main() {
   );
 
   testWidgets(
-    'Responsive UI/UX (360px Mobile -> 820px Tablet -> 1366px Desktop) & Tuân thủ R2 (Toàn bộ Checkbox không mặc định tích sẵn)',
+    'Responsive UI/UX (360px Mobile -> 820px Tablet -> 1366px Desktop) cho cả Unified Login, Student App & School Portal + Tuân thủ R2',
     (WidgetTester tester) async {
       final viewports = <Size>[
-        const Size(360, 780), // Compact Android Phone
-        const Size(390, 844), // Standard Mobile
-        const Size(820, 1180), // Tablet Portrait
-        const Size(1366, 900), // Desktop Web
+        const Size(360, 780),
+        const Size(390, 844),
+        const Size(820, 1180),
+        const Size(1366, 900),
       ];
 
       for (final size in viewports) {
@@ -126,14 +124,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Kiểm tra Onboarding S01 không tràn giao diện ở mọi kích thước
-        expect(find.textContaining('MindCheck Campus 2.0'), findsWidgets);
+        // 1. Cổng đăng nhập chung UnifiedLoginScreen không tràn giao diện ở mọi màn hình
+        expect(find.textContaining('MindCheck Campus'), findsWidgets);
+        expect(find.text('Hỗ trợ khẩn cấp 115 / 111'), findsOneWidget);
 
-        // Chuyển thẳng vào phiên ẩn danh để kiểm tra toàn bộ 5 phân hệ & Cổng nhà trường
+        // 2. Vào không gian Sinh viên (Mobile-first Warm & Healing)
         container.read(mindCheckProvider.notifier).startAnonymousSession();
         await tester.pumpAndSettle();
 
-        // Tab 2: Cảm xúc & Grounding 5-4-3-2-1
+        // Tab Cảm xúc & Grounding 5-4-3-2-1
         await tester.tap(find.text('Cảm xúc').first);
         await tester.pumpAndSettle();
         final groundingFinder = find.text('Thực hành Grounding 5-4-3-2-1');
@@ -144,11 +143,11 @@ void main() {
         );
         expect(groundingFinder, findsOneWidget);
 
-        // Tab 3: Sàng lọc
+        // Tab Sàng lọc
         await tester.tap(find.text('Sàng lọc').first);
         await tester.pumpAndSettle();
 
-        // Tab 4: Tư vấn & Kiểm tra R2 (_consentShareBooking mặc định = false)
+        // Tab Tư vấn & Kiểm tra R2 (_consentShareBooking mặc định = false)
         await tester.tap(find.text('Tư vấn').first);
         await tester.pumpAndSettle();
         final bookingConsentFinder = find.widgetWithText(
@@ -165,13 +164,18 @@ void main() {
           isFalse,
         );
 
-        // Tab 5: Cài đặt & Kiểm tra R2 (_consentManualMemory và _consentLinkGuest mặc định = false)
+        // Tab Cài đặt & Kiểm tra R2 (_consentManualMemory và _consentLinkGuest mặc định = false)
         await tester.tap(find.text('Cài đặt').first);
         await tester.pumpAndSettle();
 
         final manualMemConsentFinder = find.widgetWithText(
           CheckboxListTile,
           'Tôi đồng ý cho phép AI ghi nhớ thông tin này cho các cuộc trò chuyện sau (F10).',
+        );
+        await tester.scrollUntilVisible(
+          manualMemConsentFinder,
+          180,
+          scrollable: find.byType(Scrollable).first,
         );
         expect(
           tester.widget<CheckboxListTile>(manualMemConsentFinder).value,
@@ -180,7 +184,7 @@ void main() {
 
         final guestLinkFinder = find.widgetWithText(
           CheckboxListTile,
-          'Đồng ý chuyển dữ liệu đã lưu từ phiên ẩn danh hiện tại sang tài khoản.',
+          'Đồng ý chuyển dữ liệu đã lưu từ phiên hiện tại sang tài khoản.',
         );
         await tester.scrollUntilVisible(
           guestLinkFinder,
@@ -192,9 +196,13 @@ void main() {
           isFalse,
         );
 
-        // Kiểm tra Cổng Nhà trường (School Portal) hiển thị tốt cả trên Mobile 360px lẫn Desktop 1366px
-        await tester.tap(find.byTooltip('Cổng Web Nhà trường & Tư vấn viên'));
+        // 3. Đăng nhập vai trò nhân sự -> Cổng Nhà trường (Portal Pro Theme) hiển thị chuẩn từ 360px -> 1366px
+        await container
+            .read(mindCheckProvider.notifier)
+            .loginStaffMember('ctsv_01', 'MindCheck@2026');
         await tester.pumpAndSettle();
+        expect(find.textContaining('MindCheck Portal'), findsOneWidget);
+        expect(tester.takeException(), isNull);
 
         container.dispose();
       }

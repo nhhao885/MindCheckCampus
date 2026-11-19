@@ -1,7 +1,7 @@
 name: mindcheck_student_app
-description: MindCheck Campus 2.0 - AI Companion (S01-S30 & D01-D07)
+description: MindCheck Campus 3.0 - AI Companion & School Portal
 publish_to: 'none'
-version: 2.0.0+1
+version: 3.0.0+1
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -12,6 +12,8 @@ dependencies:
   flutter_riverpod: ^2.5.1
   dio: ^5.5.0
   uuid: ^4.4.0
+  shared_models:
+    path: ../../packages/shared_models
 
 dev_dependencies:
   flutter_test:

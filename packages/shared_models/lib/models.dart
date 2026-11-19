@@ -1,3 +1,5 @@
+export 'crisis_and_rbac_models.dart';
+
 enum ActorRole { student, ctsv, counselor1, counselor2, admin }
 
 enum BackendEnvironment { contaboSingapore, localFastApi, offlineSimulated }

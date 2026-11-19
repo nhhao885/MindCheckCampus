@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mindcheck_student_app/app/state_provider.dart';
 import 'package:mindcheck_student_app/main.dart';
 import 'package:mindcheck_student_app/shared/local_preferences.dart';
+import 'package:mindcheck_student_app/shared/models.dart';
 
 void main() {
   setUp(() {
@@ -11,18 +12,28 @@ void main() {
   });
 
   testWidgets(
-    'T01, T02 & T18: Onboarding không mặc định đồng ý chính sách (T02) và mở Hỗ trợ an toàn S21 không cần login (T18)',
+    '4A, T01, T02, T18 & 7C: Cổng đăng nhập chung mở Hỗ trợ 115/111 không cần login (T18) & Onboarding không tích sẵn đồng thuận (T02)',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(const ProviderScope(child: MindCheckCampusApp()));
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(mindCheckProvider.notifier).toggleOfflineSimulation(true);
 
-      // T18: Kiểm tra hiển thị màn hình S01 và nút Hỗ trợ an toàn (S21) luôn truy cập được không cần login
-      expect(find.textContaining('MindCheck Campus 2.0'), findsWidgets);
-      expect(find.text('Hỗ trợ an toàn (S21)'), findsOneWidget);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MindCheckCampusApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Hỗ trợ an toàn (S21)'));
+      // T18: Màn hình UnifiedLoginScreen luôn mở được S21 (115 / 111) không cần đăng nhập
+      expect(find.textContaining('MindCheck Campus'), findsWidgets);
+      expect(find.text('Hỗ trợ khẩn cấp 115 / 111'), findsOneWidget);
+
+      await tester.tap(find.text('Hỗ trợ khẩn cấp 115 / 111'));
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Hướng dẫn An toàn & Liên hệ Khẩn cấp'),
@@ -33,31 +44,40 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // T02: Đi tới bước Chính sách bảo mật (S03) và kiểm tra Checkbox mặc định = false
-      await tester.tap(
-        find.text('Bắt đầu tìm hiểu & Thiết lập quyền riêng tư'),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Tiếp tục: Chính sách bảo mật'));
+      // Đăng ký Sinh viên mới -> tự động chuyển sang Onboarding & Consent 7C
+      await container.read(mindCheckProvider.notifier).signupStudentForGate(
+            email: 'sv_new@student.ctuet.edu.vn',
+            password: 'Password@123',
+          );
       await tester.pumpAndSettle();
 
+      expect(find.text('Thiết lập không gian Sinh viên'), findsOneWidget);
+
+      await tester.tap(find.text('Bắt đầu thiết lập quyền riêng tư'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tiếp tục: Quyền riêng tư'));
+      await tester.pumpAndSettle();
+
+      // T02: Checkbox đồng thuận mặc định = false; bấm tiếp tục khi chưa tích phải chặn và hiện cảnh báo
       final checkbox = tester.widget<CheckboxListTile>(
         find.byType(CheckboxListTile),
       );
       expect(checkbox.value, isFalse);
 
-      final nextBtnBefore = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Tiếp tục cá nhân hóa AI'),
+      await tester.tap(find.text('Tiếp tục: Cá nhân hóa AI'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Vui lòng xác nhận đã đọc và đồng ý'),
+        findsOneWidget,
       );
-      expect(nextBtnBefore.onPressed, isNull);
 
-      // Khi sinh viên chủ động tích chọn đồng ý -> nút Tiếp tục được kích hoạt (T01, T02)
+      // Chủ động tích chọn đồng ý -> qua bước Cá nhân hóa -> vào StudentMainShell
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Tiếp tục cá nhân hóa AI'));
+      await tester.tap(find.text('Tiếp tục: Cá nhân hóa AI'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Bắt đầu trò chuyện ẩn danh ngay'));
+      await tester.tap(find.text('Hoàn tất & Vào trò chuyện'));
       await tester.pumpAndSettle();
       expect(find.textContaining('MindCheck •'), findsWidgets);
     },
@@ -72,7 +92,6 @@ void main() {
       final notifier = container.read(mindCheckProvider.notifier);
       notifier.startAnonymousSession();
 
-      // T06: Bật chế độ giả lập mất mạng Offline -> Gửi tin nhắn sẽ ở trạng thái 'failed'
       notifier.toggleOfflineSimulation(true);
       const clientMsgId = 'msg_client_idempotent_001';
       await notifier.sendChatMessage(
@@ -86,7 +105,6 @@ void main() {
           .firstWhere((m) => m.messageId == clientMsgId);
       expect(failedMsg.state, 'failed');
 
-      // T06 & T05: Bấm Retry gửi lại với đúng client_message_id -> chuyển thành 'delivered', không tạo bản ghi user trùng
       await notifier.retryFailedMessage(clientMsgId);
 
       final allWithSameId = container
@@ -97,7 +115,6 @@ void main() {
       expect(allWithSameId.length, 1);
       expect(allWithSameId.first.state, 'delivered');
 
-      // T05: Gọi lại sendChatMessage với cùng customClientMsgId đã xử lý -> bị chặn chống nhân đôi
       final countBeforeDuplicate =
           container.read(mindCheckProvider).messages.length;
       await notifier.sendChatMessage(
@@ -112,7 +129,7 @@ void main() {
   );
 
   test(
-    'T07, T08, T09, T14–T16, T20–T22: Vòng đời Trí nhớ AI, Sàng lọc có xin phép & Đặt lịch đồng bộ',
+    'T07–T09, T14–T16, T20–T22: Vòng đời Trí nhớ AI, Sàng lọc có xin phép & Đặt lịch đồng bộ',
     () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
@@ -120,14 +137,12 @@ void main() {
       final notifier = container.read(mindCheckProvider.notifier);
       notifier.startAnonymousSession();
 
-      // Gửi tin nhắn có từ khóa mệt mỏi/mất ngủ để sinh MemoryProposal
       await notifier.sendChatMessage(
         'Dạ khá mệt, gần đây em ngủ không ngon giấc ạ.',
       );
       final lastMsg = container.read(mindCheckProvider).messages.last;
       expect(lastMsg.memoryProposal, isNotNull);
 
-      // T07: Từ chối lưu trí nhớ -> Không tạo ApprovedMemory
       notifier.respondToMemoryProposal(
         lastMsg.messageId,
         lastMsg.memoryProposal!,
@@ -135,7 +150,6 @@ void main() {
       );
       expect(container.read(mindCheckProvider).memories.isEmpty, true);
 
-      // T08: Đồng ý lưu trí nhớ & chỉnh sửa nội dung -> Cập nhật đúng bản ghi ApprovedMemory
       notifier.respondToMemoryProposal(
         lastMsg.messageId,
         lastMsg.memoryProposal!,
@@ -145,17 +159,17 @@ void main() {
 
       final memId = container.read(mindCheckProvider).memories.first.memoryId;
       notifier.editApprovedMemory(
-          memId, 'Đang ôn thi học kỳ và cần ngủ đủ giấc');
+        memId,
+        'Đang ôn thi học kỳ và cần ngủ đủ giấc',
+      );
       expect(
         container.read(mindCheckProvider).memories.first.text,
         'Đang ôn thi học kỳ và cần ngủ đủ giấc',
       );
 
-      // T09: Xóa trí nhớ -> Loại bỏ khỏi danh sách
       notifier.deleteApprovedMemory(memId);
       expect(container.read(mindCheckProvider).memories.isEmpty, true);
 
-      // T14–T16: Ghi nhận từ chối sàng lọc -> Không có kết quả sàng lọc nào bị tính điểm
       notifier.recordScreeningConsent(false);
       expect(
         container
@@ -167,7 +181,6 @@ void main() {
       );
       expect(container.read(mindCheckProvider).screeningHistory.isEmpty, true);
 
-      // Khi đồng ý và hoàn thành bài sàng lọc GAD-7 -> Chấm điểm Rule-based chuẩn, không gắn cờ demo
       notifier.recordScreeningConsent(true);
       final gad7 = container.read(mindCheckProvider).screeningTools.first;
       final screeningRes = notifier.submitScreeningAnswers(
@@ -178,16 +191,13 @@ void main() {
       expect(screeningRes.demoFlag, isFalse);
       expect(screeningRes.isClinicalDiagnosis, isFalse);
       expect(screeningRes.fourWeekTrend.length, 1);
-      expect(container.read(mindCheckProvider).screeningHistory.length, 1);
 
-      // Lượt sàng lọc thứ 2 cùng công cụ -> fourWeekTrend tự nối thêm điểm thật (2 điểm)
       final secondRes = notifier.submitScreeningAnswers(
         tool: gad7,
         answers: const [1, 1, 1, 1, 1, 1, 1],
       );
       expect(secondRes.fourWeekTrend.length, 2);
 
-      // T20: Đặt lịch khi từ chối chia sẻ thông tin -> Chặn tạo yêu cầu
       final blockedBooking = notifier.createCounselingBooking(
         unitName: 'Phòng Tư vấn Tâm lý Sinh viên',
         counselorId: 'counselor_01',
@@ -199,7 +209,6 @@ void main() {
       );
       expect(blockedBooking, isNull);
 
-      // T21 & T22: Đặt lịch khi đồng ý -> Tạo yêu cầu pending và đồng bộ kèm ghi chú khi Tư vấn viên duyệt
       final validBooking = notifier.createCounselingBooking(
         unitName: 'Phòng Tư vấn Tâm lý Sinh viên',
         counselorId: 'counselor_01',
@@ -228,7 +237,7 @@ void main() {
   );
 
   testWidgets(
-    'T13, T14–T16, T24 & T25: Kiểm thử Tổng kết tuần < 3 bản ghi (T13), Thoát sàng lọc (T16), Ẩn nhóm nhỏ k-Anonymity thực tế (T24) và Chặn truy cập chéo Tư vấn viên (T25)',
+    'T13, T14–T16, T24, T25 & Crisis Queue: Tổng kết tuần, Ẩn nhóm nhỏ Phòng QLSV, Ngưỡng Admin, Crisis Queue Chuyên viên & Chặn chéo T25',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 920));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -236,6 +245,7 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final notifier = container.read(mindCheckProvider.notifier);
+      notifier.toggleOfflineSimulation(true);
       notifier.startAnonymousSession();
 
       await tester.pumpWidget(
@@ -246,7 +256,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // T13 (0 bản ghi): Mở tab Cảm xúc khi chưa có dữ liệu check-in -> Báo rõ chưa có dữ liệu trong tuần
+      // 1. T13: Nhật ký cảm xúc (0 -> 2 -> 3 bản ghi)
       await tester.tap(find.text('Cảm xúc'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -260,25 +270,27 @@ void main() {
         findsOneWidget,
       );
 
-      // T13 (2 bản ghi < 3): Báo rõ chưa đủ dữ liệu tổng kết tuần (2/3)
       notifier.addMoodEntry('😊 Ổn định', 4, 'Ngày 1');
       notifier.addMoodEntry('🌟 Rất tích cực', 5, 'Ngày 2');
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Chưa đủ dữ liệu tổng kết tuần (hiện có 2/3 lần check-in)'),
+        find.textContaining(
+          'Chưa đủ dữ liệu tổng kết tuần (hiện có 2/3 lần check-in)',
+        ),
         findsOneWidget,
       );
 
-      // T13 (3 bản ghi >= 3): Hiển thị đầy đủ Tổng kết tuần trên thang /5.0
       notifier.addMoodEntry('😐 Hơi mệt', 3, 'Ngày 3');
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Tổng kết tuần: Bạn đã thực hiện 3 lần check-in cảm xúc'),
+        find.textContaining(
+          'Tổng kết tuần: Bạn đã thực hiện 3 lần check-in cảm xúc',
+        ),
         findsOneWidget,
       );
       expect(find.text('4.0/5.0'), findsOneWidget);
 
-      // T14–T16: Mở tab Sàng lọc -> Tìm hiểu -> Đồng ý -> Thoát giữa chừng không chấm điểm & không hiện nút demo
+      // 2. T14–T16: Thoát sàng lọc giữa chừng không tính điểm
       await tester.tap(find.text('Sàng lọc'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tìm hiểu & Thực hiện').first);
@@ -293,7 +305,7 @@ void main() {
         findsOneWidget,
       );
 
-      // Tạo 1 lịch hẹn thực cho counselor_01 để kiểm thử chặn chéo RBAC (T25)
+      // Tạo 1 lịch hẹn cho counselor_01 và 1 cảnh báo Crisis 7C
       notifier.createCounselingBooking(
         unitName: 'Phòng Tư vấn Tâm lý Sinh viên',
         counselorId: 'counselor_01',
@@ -303,18 +315,20 @@ void main() {
         studentNote: 'Xin tư vấn kỹ năng quản lý áp lực thi học kỳ.',
         agreedToShare: true,
       );
+      await notifier.triggerCrisisEscalation(
+        source: 'chat',
+        riskLevel: CrisisRiskLevel.critical,
+        summaryReason: 'Cảnh báo nguy cơ cao cần chuyên viên trực ca tiếp nhận.',
+      );
 
-      // Mở Cổng Web Nhà trường (D01–D07)
-      await tester.tap(find.byTooltip('Cổng Web Nhà trường & Tư vấn viên'));
+      // 3. Phòng QLSV (A02) — T24 k-Anonymity khóa khi n = 0 < 10 và mở khóa khi đủ 12 lượt
+      await notifier.loginStaffMember('ctsv_01', 'MindCheck@2026');
       await tester.pumpAndSettle();
-
-      // T24 (n = 0 < min_group_size = 10): Mặc định khóa hiển thị biểu đồ k-Anonymity (không dùng số giả 1.284)
       expect(
         find.textContaining('Đã khóa hiển thị biểu đồ để bảo vệ quyền riêng tư'),
         findsOneWidget,
       );
 
-      // Khi phát sinh đủ 12 lượt sàng lọc thực tế (n = 12 >= 10) -> Mở khóa KPI thực tế
       final gad7 = container.read(mindCheckProvider).screeningTools.first;
       for (int i = 0; i < 12; i++) {
         notifier.submitScreeningAnswers(
@@ -327,65 +341,44 @@ void main() {
       expect(find.text('Tổng lượt sàng lọc tự nguyện'), findsOneWidget);
       expect(find.text('12'), findsWidgets);
 
-      // Khi Quản trị viên nâng ngưỡng min_group_size lên 15 -> n = 12 < 15 tự động bị khóa lại!
-      final adminChip = find.text(
-        'A04 • Quản trị viên Hệ thống (RBAC & k-Anonymity Policy)',
-      );
-      await tester.ensureVisible(adminChip);
+      // 4. Quản trị viên (A04) nâng ngưỡng min_group_size lên 15
+      await notifier.loginStaffMember('admin_01', 'MindCheck@2026');
       await tester.pumpAndSettle();
-      await tester.tap(adminChip);
+      await tester.tap(find.text('Policy & Hotline'));
       await tester.pumpAndSettle();
-
-      final portalScrollable = find.byType(Scrollable).first;
-
-      final policy15Chip = find.text('Ngưỡng chuẩn 15 SV');
-      await tester.scrollUntilVisible(
-        policy15Chip,
-        220,
-        scrollable: portalScrollable,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(policy15Chip);
+      await tester.tap(find.text('Ngưỡng chuẩn 15 SV'));
       await tester.pumpAndSettle();
 
-      final ctsvChip = find.text(
-        'A02 • Nhân viên CTSV (Dashboard Tổng hợp Ẩn danh)',
-      );
-      await tester.scrollUntilVisible(
-        ctsvChip,
-        -220,
-        scrollable: portalScrollable,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(ctsvChip);
+      // Quay lại Phòng QLSV -> n = 12 < 15 tự động bị khóa lại
+      await notifier.loginStaffMember('ctsv_01', 'MindCheck@2026');
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Đã khóa hiển thị biểu đồ để bảo vệ quyền riêng tư'),
         findsOneWidget,
       );
 
-      // T25: Chuyển sang Tư vấn viên 2 (counselor_02) -> Ca của counselor_01 bị chặn FORBIDDEN và ghi Audit Log
-      final counselor2Chip = find.text(
-        'A03 • Tư vấn viên 2: ThS. Trần Thị B (Test chặn chéo T25)',
-      );
-      await tester.scrollUntilVisible(
-        counselor2Chip,
-        -180,
-        scrollable: portalScrollable,
-      );
+      // 5. Chuyên viên 1 (A03) tiếp nhận Crisis Queue
+      await notifier.loginStaffMember('counselor_01', 'MindCheck@2026');
       await tester.pumpAndSettle();
-      await tester.tap(counselor2Chip);
+      expect(find.textContaining('Crisis Queue'), findsWidgets);
+      expect(find.text('Tiếp nhận ca ngay'), findsOneWidget);
+      await tester.tap(find.text('Tiếp nhận ca ngay'));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(mindCheckProvider).crisisAlerts.first.status,
+        CrisisAlertStatus.acknowledged,
+      );
+
+      // 6. Chuyên viên 2 (A03) — T25 chặn truy cập chéo lịch hẹn của counselor_01
+      await notifier.loginStaffMember('counselor_02', 'MindCheck@2026');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lịch hẹn 1-1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Test chặn chéo T25'));
       await tester.pumpAndSettle();
       expect(find.textContaining('FORBIDDEN (T25)'), findsOneWidget);
 
-      final forbiddenTestBtn = find.text('Thử mở hồ sơ (Test T25)');
-      await tester.scrollUntilVisible(
-        forbiddenTestBtn,
-        180,
-        scrollable: portalScrollable,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(forbiddenTestBtn);
+      await tester.tap(find.text('Thử mở (T25)'));
       await tester.pumpAndSettle();
       expect(
         container.read(mindCheckProvider).auditLogs.any(

@@ -22,3 +22,7 @@ apps/student_app/build/
 packages/shared_models/.dart_tool/
 packages/shared_models/build/
 
+# SQLite local runtime databases
+*.db
+*.db-shm
+*.db-wal

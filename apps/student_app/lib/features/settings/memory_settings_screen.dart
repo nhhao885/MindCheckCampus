@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
+import '../../app/theme.dart';
 import '../../shared/api_service.dart';
 import '../../shared/models.dart';
 
@@ -18,15 +19,65 @@ class _KnowledgeMemorySettingsHubScreenState
   final TextEditingController _passwordCtrl = TextEditingController();
   final TextEditingController _newMemoryCtrl = TextEditingController();
   final TextEditingController _searchMemoryCtrl = TextEditingController();
+  final TextEditingController _emergencyContactCtrl = TextEditingController();
+
   String _searchQuery = '';
   String _articleCategoryFilter = 'ALL';
   String _selectedFaculty = 'CNTT';
   String _selectedYear = 'Nam_2';
   String _accountMode = 'LINK'; // 'LINK' hoặc 'LOGIN'
+  EmergencyShareMode _draftShareMode = EmergencyShareMode.anonymousCode;
 
-  // R2 & T02: Tuyệt đối không mặc định tích sẵn (pre-checked) cho bất kỳ mục đích đồng ý nào
+  // R2 & T02: Tuyệt đối không mặc định tích sẵn (pre-checked)
   bool _consentManualMemory = false;
   bool _consentLinkGuest = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final snap = ref.read(mindCheckProvider);
+    _draftShareMode = snap.emergencyShareMode;
+    _emergencyContactCtrl.text = snap.emergencyContactInfo.isNotEmpty
+        ? snap.emergencyContactInfo
+        : (snap.userEmail ?? '');
+  }
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    _newMemoryCtrl.dispose();
+    _searchMemoryCtrl.dispose();
+    _emergencyContactCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveEmergencySettings() async {
+    final contact = _emergencyContactCtrl.text.trim();
+    if (_draftShareMode == EmergencyShareMode.identifiedEmergency &&
+        !MindCheckApiService.isValidContactInfo(contact)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Vui lòng nhập SĐT hoặc Email liên hệ hợp lệ khi bật chế độ Định danh khẩn cấp.',
+          ),
+        ),
+      );
+      return;
+    }
+    await ref.read(mindCheckProvider.notifier).updateEmergencyPreference(
+          shareMode: _draftShareMode,
+          emergencyContact: contact,
+        );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Đã cập nhật cơ chế bảo vệ khẩn cấp: ${_draftShareMode.displayLabel}.',
+        ),
+      ),
+    );
+  }
 
   Future<void> _pickReminderTime(
     BuildContext context,
@@ -54,7 +105,7 @@ class _KnowledgeMemorySettingsHubScreenState
       builder: (ctx) => AlertDialog(
         title: const Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
+            Icon(Icons.warning_amber_rounded, color: AppColors.riskHigh),
             SizedBox(width: 8),
             Expanded(
               child: Text('Xác nhận xóa toàn bộ dữ liệu cá nhân (F06)'),
@@ -71,7 +122,7 @@ class _KnowledgeMemorySettingsHubScreenState
             child: const Text('Hủy'),
           ),
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.riskHigh),
             onPressed: () {
               Navigator.pop(ctx);
               ref
@@ -93,15 +144,6 @@ class _KnowledgeMemorySettingsHubScreenState
         ],
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _emailCtrl.dispose();
-    _passwordCtrl.dispose();
-    _newMemoryCtrl.dispose();
-    _searchMemoryCtrl.dispose();
-    super.dispose();
   }
 
   void _submitManualMemory() {
@@ -144,7 +186,7 @@ class _KnowledgeMemorySettingsHubScreenState
           controller: editCtrl,
           maxLines: 3,
           decoration: const InputDecoration(
-            border: OutlineInputBorder(),
+            labelText: 'Nội dung AI sẽ ghi nhớ',
           ),
         ),
         actions: [
@@ -166,6 +208,14 @@ class _KnowledgeMemorySettingsHubScreenState
     );
   }
 
+  String _formatDate(DateTime dt) {
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '$d/$m • $hh:$mm';
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = ref.watch(mindCheckProvider);
@@ -179,26 +229,69 @@ class _KnowledgeMemorySettingsHubScreenState
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 780),
+        constraints: const BoxConstraints(maxWidth: 800),
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // 1. Quản lý Trí nhớ AI (S28)
             Card(
-              color: Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Trí nhớ AI đã được bạn chấp thuận (S28)',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.healingTealSoft,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.memory_rounded,
+                            color: AppColors.healingTeal,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            'Trí nhớ AI đã được bạn chấp thuận (S28)',
+                            style: TextStyle(
+                              fontSize: 17.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.slateText,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.healingTealSoft,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Text(
+                            '${appState.memories.length} mục',
+                            style: const TextStyle(
+                              color: AppColors.healingTeal,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     const Text(
-                      'Bạn có toàn quyền thêm mới thủ công, tìm kiếm, chỉnh sửa hoặc xóa bất kỳ thông tin nào AI đang ghi nhớ về mình.',
-                      style: TextStyle(fontSize: 13, color: Colors.black54),
+                      'Bạn có toàn quyền thêm thủ công, tìm kiếm, chỉnh sửa hoặc xóa bất kỳ thông tin nào Bạn AI đang ghi nhớ.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.portalMutedText,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -208,9 +301,8 @@ class _KnowledgeMemorySettingsHubScreenState
                             controller: _newMemoryCtrl,
                             decoration: const InputDecoration(
                               hintText:
-                                  'Thêm mới mục ghi nhớ thủ công (VD: Đang ôn thi Giải tích)...',
+                                  'Thêm ghi nhớ mới (VD: Đang ôn thi Giải tích)...',
                               isDense: true,
-                              border: OutlineInputBorder(),
                             ),
                             onSubmitted: (_) => _submitManualMemory(),
                           ),
@@ -254,37 +346,73 @@ class _KnowledgeMemorySettingsHubScreenState
                               ),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     if (filteredMemories.isEmpty)
-                      Text(
-                        _searchQuery.isEmpty
-                            ? 'Danh sách trống — AI hiện chưa lưu thông tin dài hạn nào về bạn.'
-                            : 'Không tìm thấy mục ghi nhớ nào khớp từ khóa "$_searchQuery".',
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.healingCanvas,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          _searchQuery.isEmpty
+                              ? 'Danh sách trống — AI hiện chưa lưu thông tin dài hạn nào về bạn.'
+                              : 'Không tìm thấy mục ghi nhớ nào khớp từ khóa "$_searchQuery".',
+                          style: const TextStyle(
+                            color: AppColors.portalMutedText,
+                            fontSize: 13,
+                          ),
+                        ),
                       )
                     else
                       ...filteredMemories.map(
-                        (m) => ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.bookmark_added_rounded,
-                              color: Color(0xFF3B5BDB)),
-                          title: Text(m.text),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Chỉnh sửa',
-                                icon: const Icon(Icons.edit_outlined),
-                                onPressed: () => _showEditMemoryDialog(m),
+                        (m) => Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          decoration: BoxDecoration(
+                            color: AppColors.healingCanvas,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.healingBorder),
+                          ),
+                          child: ListTile(
+                            leading: const Icon(
+                              Icons.bookmark_added_rounded,
+                              color: AppColors.healingTeal,
+                            ),
+                            title: Text(
+                              m.text,
+                              style: const TextStyle(
+                                fontSize: 13.8,
+                                color: AppColors.slateText,
                               ),
-                              IconButton(
-                                tooltip: 'Xóa khỏi bộ nhớ AI',
-                                icon: const Icon(Icons.delete_forever,
-                                    color: Colors.redAccent),
-                                onPressed: () => ref
-                                    .read(mindCheckProvider.notifier)
-                                    .deleteApprovedMemory(m.memoryId),
+                            ),
+                            subtitle: Text(
+                              'Cập nhật: ${_formatDate(m.updatedAt)}',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.portalMutedText,
                               ),
-                            ],
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Chỉnh sửa',
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: () => _showEditMemoryDialog(m),
+                                ),
+                                IconButton(
+                                  tooltip: 'Xóa khỏi bộ nhớ AI',
+                                  icon: const Icon(
+                                    Icons.delete_forever,
+                                    color: AppColors.riskHigh,
+                                  ),
+                                  onPressed: () => ref
+                                      .read(mindCheckProvider.notifier)
+                                      .deleteApprovedMemory(m.memoryId),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -293,8 +421,109 @@ class _KnowledgeMemorySettingsHubScreenState
               ),
             ),
             const SizedBox(height: 12),
+
+            // 2. Cài đặt Bảo vệ & Chia sẻ Cảnh báo Khẩn cấp (7C)
             Card(
-              color: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.riskMediumBg,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.health_and_safety_outlined,
+                            color: AppColors.riskMedium,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            'Cơ chế Bảo vệ & Cảnh báo Khẩn cấp (7C)',
+                            style: TextStyle(
+                              fontSize: 17.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.slateText,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Kiểm soát thông tin được gửi tới Chuyên viên tâm lý trực ca khi AI Chat hoặc bài Sàng lọc phát hiện dấu hiệu nguy cấp. Phòng QLSV luôn chỉ thấy số liệu tổng hợp ẩn danh.',
+                      style: TextStyle(
+                        fontSize: 12.8,
+                        color: AppColors.portalMutedText,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedButton<EmergencyShareMode>(
+                      segments: const [
+                        ButtonSegment<EmergencyShareMode>(
+                          value: EmergencyShareMode.anonymousCode,
+                          icon: Icon(Icons.visibility_off_outlined, size: 17),
+                          label: Text('Ẩn danh có mã ca'),
+                        ),
+                        ButtonSegment<EmergencyShareMode>(
+                          value: EmergencyShareMode.identifiedEmergency,
+                          icon: Icon(Icons.contact_phone_outlined, size: 17),
+                          label: Text('Định danh khẩn cấp'),
+                        ),
+                      ],
+                      selected: {_draftShareMode},
+                      onSelectionChanged: (sel) =>
+                          setState(() => _draftShareMode = sel.first),
+                    ),
+                    if (_draftShareMode ==
+                        EmergencyShareMode.identifiedEmergency) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _emergencyContactCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'SĐT hoặc Email liên hệ khẩn cấp',
+                          hintText: 'VD: 0912345678 hoặc sv@student.ctuet.edu.vn',
+                          prefixIcon: Icon(Icons.phone_in_talk_outlined),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Đang áp dụng: ${appState.emergencyShareMode.displayLabel}',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.healingTeal,
+                            ),
+                          ),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: _saveEmergencySettings,
+                          icon: const Icon(Icons.save_outlined, size: 17),
+                          label: const Text('Lưu cài đặt bảo vệ'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 3. Thư viện Kiến thức (S25)
+            Card(
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -302,8 +531,11 @@ class _KnowledgeMemorySettingsHubScreenState
                   children: [
                     const Text(
                       'Thư viện Kiến thức Chăm sóc Sức khỏe Tinh thần (S25)',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.slateText,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     SingleChildScrollView(
@@ -322,8 +554,8 @@ class _KnowledgeMemorySettingsHubScreenState
                                 style: const TextStyle(fontSize: 12),
                               ),
                               selected: _articleCategoryFilter == cat,
-                              onSelected: (_) => setState(
-                                  () => _articleCategoryFilter = cat),
+                              onSelected: (_) =>
+                                  setState(() => _articleCategoryFilter = cat),
                             ),
                           );
                         }).toList(),
@@ -331,32 +563,41 @@ class _KnowledgeMemorySettingsHubScreenState
                     ),
                     const SizedBox(height: 6),
                     ...appState.articles
-                        .where((art) =>
-                            _articleCategoryFilter == 'ALL' ||
-                            art.category == _articleCategoryFilter)
+                        .where(
+                          (art) =>
+                              _articleCategoryFilter == 'ALL' ||
+                              art.category == _articleCategoryFilter,
+                        )
                         .map(
                           (art) => ExpansionTile(
-                        title: Text(art.title,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Text(
-                            '${art.category} • Nguồn: ${art.verifiedSource}'),
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Text(art.content,
-                                style: const TextStyle(height: 1.45)),
+                            title: Text(
+                              art.title,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Text(
+                              '${art.category} • Nguồn: ${art.verifiedSource}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Text(
+                                  art.content,
+                                  style: const TextStyle(height: 1.48),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
+                        ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 12),
+
+            // 4. Lời nhắc đồng hành (S29)
             Card(
-              color: Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -364,8 +605,11 @@ class _KnowledgeMemorySettingsHubScreenState
                   children: [
                     const Text(
                       'Lời nhắc đồng hành & Giờ yên tĩnh (S29)',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.slateText,
+                      ),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -402,7 +646,8 @@ class _KnowledgeMemorySettingsHubScreenState
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text(
-                          'Ẩn nội dung nhạy cảm trên màn hình khóa điện thoại'),
+                        'Ẩn nội dung nhạy cảm trên màn hình khóa điện thoại',
+                      ),
                       value:
                           appState.notificationPref.hideSensitiveOnLockScreen,
                       onChanged: (v) => ref
@@ -417,8 +662,9 @@ class _KnowledgeMemorySettingsHubScreenState
               ),
             ),
             const SizedBox(height: 12),
+
+            // 5. Tài khoản & Quyền kiểm soát dữ liệu (S30, F06)
             Card(
-              color: Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -426,12 +672,19 @@ class _KnowledgeMemorySettingsHubScreenState
                   children: [
                     const Text(
                       'Tài khoản & Quyền kiểm soát dữ liệu cá nhân (S30, F06)',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.slateText,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       'Phiên hiện tại: ${appState.userEmail ?? appState.guestId ?? "Ẩn danh"} • Khoa: ${appState.userFaculty} (${appState.userAcademicYear}) • Số sự đồng ý đã lưu: ${appState.consents.length}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.portalMutedText,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Wrap(
@@ -468,8 +721,7 @@ class _KnowledgeMemorySettingsHubScreenState
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText:
-                            'Liên kết Email sinh viên để đồng bộ đa thiết bị (Tùy chọn)',
-                        border: OutlineInputBorder(),
+                            'Email sinh viên để đồng bộ đa thiết bị (Tùy chọn)',
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -478,9 +730,8 @@ class _KnowledgeMemorySettingsHubScreenState
                       obscureText: true,
                       decoration: const InputDecoration(
                         labelText:
-                            'Mật khẩu bảo vệ tài khoản (tối thiểu 6 ký tự khi đồng bộ máy chủ)',
+                            'Mật khẩu bảo vệ tài khoản (tối thiểu 6 ký tự)',
                         isDense: true,
-                        border: OutlineInputBorder(),
                       ),
                     ),
                     if (_accountMode == 'LINK') ...[
@@ -497,21 +748,24 @@ class _KnowledgeMemorySettingsHubScreenState
                               decoration: const InputDecoration(
                                 labelText: 'Khoa (Ẩn danh thống kê)',
                                 isDense: true,
-                                border: OutlineInputBorder(),
                               ),
                               items: const [
                                 DropdownMenuItem(
-                                    value: 'CNTT',
-                                    child: Text('Công nghệ thông tin')),
+                                  value: 'CNTT',
+                                  child: Text('Công nghệ thông tin'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'KINH_TE',
-                                    child: Text('Kinh tế & Quản trị')),
+                                  value: 'KINH_TE',
+                                  child: Text('Kinh tế & Quản trị'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'NGON_NGU',
-                                    child: Text('Ngoại ngữ & Xã hội')),
+                                  value: 'NGON_NGU',
+                                  child: Text('Ngoại ngữ & Xã hội'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'CO_KHI',
-                                    child: Text('Kỹ thuật & Công nghệ')),
+                                  value: 'CO_KHI',
+                                  child: Text('Kỹ thuật & Công nghệ'),
+                                ),
                               ],
                               onChanged: (v) {
                                 if (v != null) {
@@ -528,17 +782,24 @@ class _KnowledgeMemorySettingsHubScreenState
                               decoration: const InputDecoration(
                                 labelText: 'Năm học',
                                 isDense: true,
-                                border: OutlineInputBorder(),
                               ),
                               items: const [
                                 DropdownMenuItem(
-                                    value: 'Nam_1', child: Text('Năm 1')),
+                                  value: 'Nam_1',
+                                  child: Text('Năm 1'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'Nam_2', child: Text('Năm 2')),
+                                  value: 'Nam_2',
+                                  child: Text('Năm 2'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'Nam_3', child: Text('Năm 3')),
+                                  value: 'Nam_3',
+                                  child: Text('Năm 3'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'Nam_4', child: Text('Năm 4')),
+                                  value: 'Nam_4',
+                                  child: Text('Năm 4'),
+                                ),
                               ],
                               onChanged: (v) {
                                 if (v != null) {
@@ -556,7 +817,7 @@ class _KnowledgeMemorySettingsHubScreenState
                         onChanged: (v) =>
                             setState(() => _consentLinkGuest = v ?? false),
                         title: const Text(
-                          'Đồng ý chuyển dữ liệu đã lưu từ phiên ẩn danh hiện tại sang tài khoản.',
+                          'Đồng ý chuyển dữ liệu đã lưu từ phiên hiện tại sang tài khoản.',
                           style: TextStyle(fontSize: 13),
                         ),
                       ),
@@ -636,33 +897,25 @@ class _KnowledgeMemorySettingsHubScreenState
                           icon: const Icon(Icons.login_rounded, size: 17),
                           label: const Text('Đăng nhập đồng bộ'),
                         ),
-                        if (appState.userEmail != null)
-                          TextButton.icon(
-                            onPressed: () {
-                              ref
-                                  .read(mindCheckProvider.notifier)
-                                  .logoutStudentAccount();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Đã đăng xuất và quay về chế độ ẩn danh.',
-                                  ),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.logout_rounded, size: 17),
-                            label: const Text('Đăng xuất'),
-                          ),
+                        TextButton.icon(
+                          onPressed: () async {
+                            await ref
+                                .read(mindCheckProvider.notifier)
+                                .logoutAnyActor();
+                          },
+                          icon: const Icon(Icons.logout_rounded, size: 17),
+                          label: const Text('Đăng xuất'),
+                        ),
                         OutlinedButton.icon(
                           onPressed: () => _showConfirmEraseDataDialog(context),
                           icon: const Icon(
                             Icons.delete_sweep_outlined,
                             size: 17,
-                            color: Colors.redAccent,
+                            color: AppColors.riskHigh,
                           ),
                           label: const Text(
                             'Yêu cầu xóa dữ liệu cá nhân',
-                            style: TextStyle(color: Colors.redAccent),
+                            style: TextStyle(color: AppColors.riskHigh),
                           ),
                         ),
                       ],
@@ -670,9 +923,13 @@ class _KnowledgeMemorySettingsHubScreenState
                     if (appState.dataRequests.isNotEmpty) ...[
                       const SizedBox(height: 10),
                       ...appState.dataRequests.map(
-                        (r) => Text('• $r',
-                            style: const TextStyle(
-                                fontSize: 12.5, color: Colors.black54)),
+                        (r) => Text(
+                          '• $r',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.portalMutedText,
+                          ),
+                        ),
                       ),
                     ],
                   ],

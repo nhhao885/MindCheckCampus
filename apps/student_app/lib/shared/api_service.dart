@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'models.dart';
 
+part 'api_v3_extension.dart';
+
 class ServerHealthStatus {
   final bool reachable;
   final int latencyMs;

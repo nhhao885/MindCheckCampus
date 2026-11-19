@@ -2661,6 +2661,7 @@ VALID_CONSENT_PURPOSES = (
     "ai_memory",
     "screening",
     "counseling_share",
+    "crisis_escalation",
 )
 
 
@@ -4362,6 +4363,7 @@ def create_counseling_request(
             conn,
             payload.consent_id or "",
             expected_purpose="counseling_share",
+    "crisis_escalation",
             expected_subject_id=expected_subj,
         )
 
@@ -5543,3 +5545,30 @@ def health_check():
         "uptime_seconds": round(time.monotonic() - BOOT_TIME, 1),
         "timestamp": now_iso(),
     }
+
+
+# ============================================================================
+# V3 MODULAR EXTENSIONS (UNIFIED LOGIN + CRISIS ESCALATION 7C)
+# ============================================================================
+try:
+    from .v3_extensions import register_v3_extensions
+except ImportError:
+    from v3_extensions import register_v3_extensions
+
+register_v3_extensions(
+    app,
+    {
+        "get_db": get_db,
+        "now_iso": now_iso,
+        "hash_password": hash_password,
+        "verify_password": verify_password,
+        "issue_auth_token": issue_auth_token,
+        "log_audit_event": log_audit_event,
+        "guard_personal_clinical_access": guard_personal_clinical_access,
+        "require_counselor_actor": require_counselor_actor,
+        "require_analytics_actor": require_analytics_actor,
+        "is_valid_contact_info": is_valid_contact_info,
+        "get_current_min_group_size": _get_current_min_group_size,
+        "ApiError": ApiError,
+    },
+)

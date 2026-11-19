@@ -4,6 +4,8 @@ import '../shared/api_service.dart';
 import '../shared/local_preferences.dart';
 import '../shared/models.dart';
 
+part 'state_v3_extension.dart';
+
 const bool kSeedDemoMode =
     bool.fromEnvironment('MINDCHECK_SEED_DEMO', defaultValue: false);
 const bool kProductionMode =
@@ -55,6 +57,9 @@ class MindCheckAppState {
   final String? authenticatedStaffId;
   final ActorRole? authenticatedStaffRole;
   final bool isStaffDemoSwitchEnabled;
+  final EmergencyShareMode emergencyShareMode;
+  final String emergencyContactInfo;
+  final List<CrisisAlertModel> crisisAlerts;
 
   MindCheckAppState({
     this.guestId,
@@ -99,6 +104,9 @@ class MindCheckAppState {
     this.authenticatedStaffId,
     this.authenticatedStaffRole,
     this.isStaffDemoSwitchEnabled = !kProductionMode,
+    this.emergencyShareMode = EmergencyShareMode.anonymousCode,
+    this.emergencyContactInfo = '',
+    this.crisisAlerts = const [],
   });
 
   bool get simulateOfflineMode =>
@@ -149,6 +157,9 @@ class MindCheckAppState {
     ActorRole? authenticatedStaffRole,
     bool clearStaffSession = false,
     bool? isStaffDemoSwitchEnabled,
+    EmergencyShareMode? emergencyShareMode,
+    String? emergencyContactInfo,
+    List<CrisisAlertModel>? crisisAlerts,
   }) {
     return MindCheckAppState(
       guestId: guestId ?? this.guestId,
@@ -197,8 +208,10 @@ class MindCheckAppState {
       authenticatedStaffRole: clearStaffSession
           ? null
           : (authenticatedStaffRole ?? this.authenticatedStaffRole),
-      isStaffDemoSwitchEnabled:
-          isStaffDemoSwitchEnabled ?? this.isStaffDemoSwitchEnabled,
+      isStaffDemoSwitchEnabled: isStaffDemoSwitchEnabled ?? this.isStaffDemoSwitchEnabled,
+      emergencyShareMode: emergencyShareMode ?? this.emergencyShareMode,
+      emergencyContactInfo: emergencyContactInfo ?? this.emergencyContactInfo,
+      crisisAlerts: crisisAlerts ?? this.crisisAlerts,
     );
   }
 }
@@ -206,6 +219,7 @@ class MindCheckAppState {
 class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
   MindCheckNotifier() : super(_initialState()) {
     _restorePersistedState();
+    restoreV3State();
   }
 
   final _uuid = const Uuid();
@@ -688,6 +702,9 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
       snap.activityPracticeLogs.map((e) => {'log': e}).toList(),
     );
   }
+
+  MindCheckAppState get _currentState => state;
+  void _setState(MindCheckAppState next) => state = next;
 
   String get _effectiveSubjectId =>
       state.subjectId ?? state.guestId ?? 'sub_default';

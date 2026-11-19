@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/state_provider.dart';
 import 'app/theme.dart';
+import 'core/providers/domain_providers.dart';
+import 'features/auth/unified_login_screen.dart';
 import 'features/chat/chat_companion_screen.dart';
 import 'features/mood_daily/mood_daily_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
@@ -12,6 +14,7 @@ import 'features/support/support_booking_screen.dart';
 import 'shared/api_service.dart';
 import 'shared/models.dart';
 
+export 'features/auth/unified_login_screen.dart';
 export 'features/chat/chat_companion_screen.dart';
 export 'features/mood_daily/mood_daily_screen.dart';
 export 'features/onboarding/onboarding_screen.dart';
@@ -24,15 +27,19 @@ void main() {
   runApp(const ProviderScope(child: MindCheckCampusApp()));
 }
 
-class MindCheckCampusApp extends StatelessWidget {
+class MindCheckCampusApp extends ConsumerWidget {
   const MindCheckCampusApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isPortal = ref.watch(
+      authSessionProvider.select((a) => a.isStaffAuthenticated),
+    );
+
     return MaterialApp(
-      title: 'MindCheck Campus 2.0 – AI Companion',
+      title: 'MindCheck Campus — AI Companion & School Portal',
       debugShowCheckedModeBanner: false,
-      theme: MindCheckTheme.lightTheme,
+      theme: isPortal ? MindCheckTheme.portalTheme : MindCheckTheme.studentTheme,
       home: const RootWorkspaceSwitcher(),
     );
   }
@@ -45,7 +52,7 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
   ServerHealthStatus? healthResult;
   bool isCheckingHealth = false;
 
-  showModalBottomSheet(
+  showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.white,
@@ -75,11 +82,13 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEDF2FF),
+                              color: AppColors.healingTealSoft,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(Icons.cloud_done_rounded,
-                                color: Color(0xFF3B5BDB)),
+                            child: const Icon(
+                              Icons.cloud_done_rounded,
+                              color: AppColors.healingTeal,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           const Expanded(
@@ -89,13 +98,16 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                                 Text(
                                   'Cấu hình Máy chủ Contabo & Gemini AI API',
                                   style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold),
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                                 Text(
                                   'Kết nối FastAPI (Contabo VPS Singapore / Local) & Google Gemini Flash AI',
                                   style: TextStyle(
-                                      fontSize: 12, color: Colors.black54),
+                                    fontSize: 12,
+                                    color: Colors.black54,
+                                  ),
                                 ),
                               ],
                             ),
@@ -103,8 +115,10 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                         ],
                       ),
                       const Divider(height: 24),
-                      const Text('Chế độ môi trường mạng:',
-                          style: TextStyle(fontWeight: FontWeight.w600)),
+                      const Text(
+                        'Chế độ môi trường mạng:',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
@@ -117,7 +131,8 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                             onSelected: (_) => refModal
                                 .read(mindCheckProvider.notifier)
                                 .setBackendEnvironment(
-                                    BackendEnvironment.contaboSingapore),
+                                  BackendEnvironment.contaboSingapore,
+                                ),
                           ),
                           ChoiceChip(
                             label: const Text('Local FastAPI (127.0.0.1:8000)'),
@@ -126,7 +141,8 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                             onSelected: (_) => refModal
                                 .read(mindCheckProvider.notifier)
                                 .setBackendEnvironment(
-                                    BackendEnvironment.localFastApi),
+                                  BackendEnvironment.localFastApi,
+                                ),
                           ),
                           ChoiceChip(
                             label: const Text('Chế độ Ngoại tuyến (Offline)'),
@@ -135,7 +151,8 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                             onSelected: (_) => refModal
                                 .read(mindCheckProvider.notifier)
                                 .setBackendEnvironment(
-                                    BackendEnvironment.offlineSimulated),
+                                  BackendEnvironment.offlineSimulated,
+                                ),
                           ),
                         ],
                       ),
@@ -147,7 +164,6 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                           helperText:
                               'VD Production: https://api.mindcheck.edu.vn/v1 • Android Emulator: http://10.0.2.2:8000/v1',
                           prefixIcon: Icon(Icons.dns_outlined),
-                          border: OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -159,7 +175,6 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                           helperText:
                               'Khuyến nghị cấu hình trên Server (.env) hoặc điền tại đây khi kết nối trực tiếp',
                           prefixIcon: Icon(Icons.key_outlined),
-                          border: OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -169,13 +184,13 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: healthResult!.reachable
-                                ? const Color(0xFFE6FCF5)
-                                : const Color(0xFFFFF7ED),
+                                ? AppColors.riskLowBg
+                                : AppColors.riskMediumBg,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: healthResult!.reachable
-                                  ? const Color(0xFF0CA678)
-                                  : const Color(0xFFF59E0B),
+                                  ? AppColors.riskLow
+                                  : AppColors.riskMedium,
                             ),
                           ),
                           child: Row(
@@ -185,8 +200,8 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                                     ? Icons.check_circle_rounded
                                     : Icons.info_outline_rounded,
                                 color: healthResult!.reachable
-                                    ? const Color(0xFF087F5B)
-                                    : const Color(0xFFD97706),
+                                    ? AppColors.riskLow
+                                    : AppColors.riskMedium,
                                 size: 20,
                               ),
                               const SizedBox(width: 10),
@@ -228,10 +243,13 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                                     width: 15,
                                     height: 15,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2),
+                                      strokeWidth: 2,
+                                    ),
                                   )
-                                : const Icon(Icons.network_check_rounded,
-                                    size: 18),
+                                : const Icon(
+                                    Icons.network_check_rounded,
+                                    size: 18,
+                                  ),
                             label: const Text('Kiểm tra kết nối (/v1/health)'),
                           ),
                           FilledButton.icon(
@@ -247,7 +265,8 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
-                                      'Đã lưu cấu hình kết nối AI và máy chủ thành công!'),
+                                    'Đã lưu cấu hình kết nối AI và máy chủ thành công!',
+                                  ),
                                 ),
                               );
                             },
@@ -268,43 +287,51 @@ void showContaboConfigModal(BuildContext context, WidgetRef ref) {
   );
 }
 
-class RootWorkspaceSwitcher extends ConsumerStatefulWidget {
+class RootWorkspaceSwitcher extends ConsumerWidget {
   const RootWorkspaceSwitcher({super.key});
 
   @override
-  ConsumerState<RootWorkspaceSwitcher> createState() =>
-      _RootWorkspaceSwitcherState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authSessionProvider);
 
-class _RootWorkspaceSwitcherState extends ConsumerState<RootWorkspaceSwitcher> {
-  bool _isSchoolWebPortal = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final appState = ref.watch(mindCheckProvider);
-
-    if (_isSchoolWebPortal) {
+    if (auth.isStaffAuthenticated) {
       return SchoolPortalShell(
-        onSwitchToStudentApp: () => setState(() => _isSchoolWebPortal = false),
+        onSwitchToStudentApp: () {
+          ref.read(mindCheckProvider.notifier).logoutAnyActor();
+        },
       );
     }
 
-    if (!appState.hasAcceptedPrivacy) {
+    if (!auth.isStudentAuthenticated) {
+      return UnifiedLoginScreen(
+        onOpenContaboConfig: () => showContaboConfigModal(context, ref),
+        onOpenSafetySupport: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SafetySupportScreen()),
+        ),
+      );
+    }
+
+    if (!auth.hasAcceptedPrivacy) {
       return OnboardingFlowScreen(
-        onOpenSchoolPortal: () => setState(() => _isSchoolWebPortal = true),
+        onOpenSchoolPortal: () {
+          ref.read(mindCheckProvider.notifier).logoutAnyActor();
+        },
         onOpenContaboConfig: () => showContaboConfigModal(context, ref),
       );
     }
 
     return StudentMainShell(
-      onOpenSchoolPortal: () => setState(() => _isSchoolWebPortal = true),
+      onOpenSchoolPortal: () {
+        ref.read(mindCheckProvider.notifier).logoutAnyActor();
+      },
     );
   }
 }
 
 class StudentMainShell extends ConsumerStatefulWidget {
-  final VoidCallback onOpenSchoolPortal;
-  const StudentMainShell({super.key, required this.onOpenSchoolPortal});
+  final VoidCallback? onOpenSchoolPortal;
+  const StudentMainShell({super.key, this.onOpenSchoolPortal});
 
   @override
   ConsumerState<StudentMainShell> createState() => _StudentMainShellState();
@@ -313,9 +340,34 @@ class StudentMainShell extends ConsumerStatefulWidget {
 class _StudentMainShellState extends ConsumerState<StudentMainShell> {
   int _selectedIndex = 0;
 
+  Future<void> _confirmLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Đăng xuất tài khoản'),
+        content: const Text(
+          'Bạn muốn quay lại Cổng đăng nhập chung MindCheck Campus?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Ở lại'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Đăng xuất'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await ref.read(mindCheckProvider.notifier).logoutAnyActor();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final appState = ref.watch(mindCheckProvider);
+    final auth = ref.watch(authSessionProvider);
     final pages = [
       StudentHomeAndChatScreen(
         onNavigateTab: (idx) => setState(() => _selectedIndex = idx),
@@ -337,7 +389,7 @@ class _StudentMainShellState extends ConsumerState<StudentMainShell> {
 
         return Scaffold(
           appBar: AppBar(
-            backgroundColor: MindCheckTheme.sereneIndigo,
+            backgroundColor: AppColors.healingTeal,
             foregroundColor: Colors.white,
             titleSpacing: isCompactMobile ? 10 : 16,
             title: Row(
@@ -356,7 +408,7 @@ class _StudentMainShellState extends ConsumerState<StudentMainShell> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'MindCheck • ${appState.companionPref.nickname}',
+                        'MindCheck • ${auth.companionNickname}',
                         style: TextStyle(
                           fontSize: isUltraCompact ? 14 : 15.5,
                           fontWeight: FontWeight.bold,
@@ -364,15 +416,16 @@ class _StudentMainShellState extends ConsumerState<StudentMainShell> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        appState.backendEnv ==
-                                BackendEnvironment.contaboSingapore
-                            ? '🟢 Contabo Cloud • ${appState.userEmail ?? appState.guestId ?? "Ẩn danh"}'
-                            : (appState.backendEnv ==
+                        auth.backendEnv == BackendEnvironment.contaboSingapore
+                            ? '🟢 Contabo Cloud • ${auth.userEmail ?? auth.guestId ?? "Sinh viên"}'
+                            : (auth.backendEnv ==
                                     BackendEnvironment.localFastApi
-                                ? '🔵 Local FastAPI • ${appState.userEmail ?? appState.guestId ?? "Ẩn danh"}'
-                                : '🔴 Đang ở chế độ Ngoại tuyến (Offline)'),
+                                ? '🔵 Local FastAPI • ${auth.userEmail ?? auth.guestId ?? "Sinh viên"}'
+                                : '🔴 Chế độ Ngoại tuyến • ${auth.userEmail ?? "Sinh viên"}'),
                         style: const TextStyle(
-                            fontSize: 10.5, color: Colors.white70),
+                          fontSize: 10.5,
+                          color: Colors.white70,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -411,27 +464,31 @@ class _StudentMainShellState extends ConsumerState<StudentMainShell> {
                   visualDensity: isCompactMobile
                       ? VisualDensity.compact
                       : VisualDensity.standard,
-                  minimumSize:
-                      isCompactMobile ? const Size(44, 34) : null,
+                  minimumSize: isCompactMobile ? const Size(44, 34) : null,
                   tapTargetSize: isCompactMobile
                       ? MaterialTapTargetSize.shrinkWrap
                       : null,
-                  padding: EdgeInsets.symmetric(
-                      horizontal: isUltraCompact ? 6 : 10),
+                  padding:
+                      EdgeInsets.symmetric(horizontal: isUltraCompact ? 6 : 10),
                 ),
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                      builder: (_) => const SafetySupportScreen()),
+                    builder: (_) => const SafetySupportScreen(),
+                  ),
                 ),
-                icon: const Icon(Icons.emergency_rounded,
-                    color: Colors.amberAccent, size: 17),
+                icon: const Icon(
+                  Icons.emergency_rounded,
+                  color: Colors.amberAccent,
+                  size: 17,
+                ),
                 label: Text(
-                  isCompactMobile ? 'SOS' : 'Hỗ trợ khẩn cấp',
+                  isCompactMobile ? 'SOS' : 'Khẩn cấp',
                   style: const TextStyle(
-                      color: Colors.amberAccent,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12.5),
+                    color: Colors.amberAccent,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12.5,
+                  ),
                 ),
               ),
               IconButton(
@@ -442,9 +499,9 @@ class _StudentMainShellState extends ConsumerState<StudentMainShell> {
                     ? const BoxConstraints(minWidth: 34, minHeight: 34)
                     : null,
                 padding: isCompactMobile ? const EdgeInsets.all(6) : null,
-                tooltip: 'Cổng Web Nhà trường & Tư vấn viên',
-                onPressed: widget.onOpenSchoolPortal,
-                icon: const Icon(Icons.domain_verification_rounded, size: 20),
+                tooltip: 'Đăng xuất',
+                onPressed: _confirmLogout,
+                icon: const Icon(Icons.logout_rounded, size: 20),
               ),
             ],
           ),
@@ -462,8 +519,8 @@ class _StudentMainShellState extends ConsumerState<StudentMainShell> {
                         child: FloatingActionButton.small(
                           heroTag: 'new_chat_fab',
                           tooltip: 'Tạo cuộc trò chuyện mới',
-                          backgroundColor: const Color(0xFFEDF2FF),
-                          foregroundColor: MindCheckTheme.sereneIndigo,
+                          backgroundColor: AppColors.healingTealSoft,
+                          foregroundColor: AppColors.healingTeal,
                           elevation: 0,
                           onPressed: () {
                             ref
@@ -510,8 +567,6 @@ class _StudentMainShellState extends ConsumerState<StudentMainShell> {
           bottomNavigationBar: useNavigationRail
               ? null
               : NavigationBar(
-                  backgroundColor: Colors.white,
-                  height: 68,
                   selectedIndex: _selectedIndex,
                   onDestinationSelected: (idx) =>
                       setState(() => _selectedIndex = idx),

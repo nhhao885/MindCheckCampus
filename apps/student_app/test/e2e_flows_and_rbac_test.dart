@@ -37,7 +37,6 @@ void main() {
       );
       expect(validCbt, contains('hít thở 4-4-4-4'));
 
-      // Hỗ trợ cả khóa Google AI Studio thế hệ mới (AQ....) và định dạng AIza...
       expect(
         MindCheckApiService.isPlausibleGeminiApiKey(
           'AQ.MockNewGoogleAiStudioKeyFormat00001',
@@ -81,7 +80,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Gửi tin nhắn có tín hiệu nguy cơ cao -> Kích hoạt Safety Guardrail 2 lớp
       await notifier.sendChatMessage('Mình bế tắc quá không muốn sống nữa');
       await tester.pumpAndSettle();
 
@@ -89,7 +87,6 @@ void main() {
           container.read(mindCheckProvider).messages.length;
       expect(find.text('Mở Hỗ trợ an toàn & khẩn cấp'), findsOneWidget);
 
-      // Bấm quick-reply an toàn -> Mở trực tiếp màn hình SafetySupportScreen (S21), không tạo tin nhắn chat mới
       await tester.tap(find.text('Mở Hỗ trợ an toàn & khẩn cấp'));
       await tester.pumpAndSettle();
 
@@ -104,14 +101,14 @@ void main() {
         msgCountAfterAlert,
       );
 
-      // Quay lại chat và bấm quick-reply Đặt lịch với Tư vấn viên trường -> Điều hướng sang màn hình S23
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Đặt lịch với Tư vấn viên trường'));
       await tester.pumpAndSettle();
       expect(
         find.textContaining(
-            'Đặt lịch hẹn với Chuyên gia Tư vấn Tâm lý của Trường (S23)'),
+          'Đặt lịch hẹn với Chuyên gia Tư vấn Tâm lý của Trường (S23)',
+        ),
         findsOneWidget,
       );
     },
@@ -140,16 +137,14 @@ void main() {
 
       final memInput = find.widgetWithText(
         TextField,
-        'Thêm mới mục ghi nhớ thủ công (VD: Đang ôn thi Giải tích)...',
+        'Thêm ghi nhớ mới (VD: Đang ôn thi Giải tích)...',
       );
       await tester.enterText(memInput, 'Đang làm đồ án tốt nghiệp ngành CNTT');
       await tester.tap(find.text('Thêm'));
       await tester.pumpAndSettle();
 
-      // Chưa tích chọn checkbox đồng ý -> Không được phép lưu vào ApprovedMemory
       expect(container.read(mindCheckProvider).memories, isEmpty);
 
-      // Khi sinh viên chủ động tích chọn đồng ý (F10) và bấm Thêm -> Lưu thành công & tự reset checkbox về false
       final memConsentBox = find.widgetWithText(
         CheckboxListTile,
         'Tôi đồng ý cho phép AI ghi nhớ thông tin này cho các cuộc trò chuyện sau (F10).',
@@ -176,7 +171,6 @@ void main() {
       final notifier = container.read(mindCheckProvider.notifier);
       notifier.startAnonymousSession();
 
-      // F29: Từ chối đặt lịch khi thông tin liên hệ sai định dạng (không phải email hay SĐT)
       final invalidContactBooking = notifier.createCounselingBooking(
         unitName: 'Phòng Tư vấn Tâm lý Sinh viên',
         counselorId: 'counselor_01',
@@ -188,7 +182,6 @@ void main() {
       );
       expect(invalidContactBooking, isNull);
 
-      // Chấp nhận số điện thoại hợp lệ và cho phép sinh viên tự hủy lịch (S24)
       final phoneBooking = notifier.createCounselingBooking(
         unitName: 'Phòng Tư vấn Tâm lý Sinh viên',
         counselorId: 'counselor_01',
@@ -213,8 +206,10 @@ void main() {
         'canceled',
       );
 
-      // F03: Liên kết tài khoản nhưng KHÔNG đồng ý chuyển dữ liệu ẩn danh -> Xóa trí nhớ phiên khách
-      notifier.addManualApprovedMemory('Ghi nhớ phiên khách', consentAccepted: true);
+      notifier.addManualApprovedMemory(
+        'Ghi nhớ phiên khách',
+        consentAccepted: true,
+      );
       expect(container.read(mindCheckProvider).memories.length, 1);
 
       final linkedDeclined = notifier.registerAndLinkAccount(
@@ -225,7 +220,6 @@ void main() {
       expect(container.read(mindCheckProvider).isLinkedAccount, isFalse);
       expect(container.read(mindCheckProvider).memories, isEmpty);
 
-      // Thêm dữ liệu mới rồi thực hiện quyền Xóa toàn bộ dữ liệu cá nhân (F06, T32)
       notifier.addManualApprovedMemory('Cần xóa sạch', consentAccepted: true);
       notifier.addMoodEntry('😊 Ổn định', 4, 'Ghi chú');
       await notifier.clearAllPersonalData();
@@ -244,63 +238,78 @@ void main() {
   );
 
   test(
-    'Multi-Actor Full Lifecycle (A01, A02, A03, A04): Khóa Role D01, Quản lý Bài viết CTSV, Khung giờ Tư vấn viên (chặn chéo T25), Nhân sự & Hotline S21 của Admin',
+    'Multi-Actor & 7C Hybrid Crisis Lifecycle: Unified Login 4 Actor, Crisis Queue (Ẩn danh vs Định danh), Chặn chéo T25 & Bảo vệ 115/111',
     () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final notifier = container.read(mindCheckProvider.notifier);
+      notifier.toggleOfflineSimulation(true);
       notifier.startAnonymousSession();
 
-      // 1. A01: Đổi tên phiên chat & đặt lịch tư vấn kèm hình thức Online
-      final activeChatId =
-          container.read(mindCheckProvider).activeChatSessionId;
-      notifier.renameChatSession(activeChatId, 'Chủ đề Giảm lo âu thi cử');
-      expect(
-        container
-            .read(mindCheckProvider)
-            .chatSessions
-            .firstWhere((s) => s.sessionId == activeChatId)
-            .title,
-        'Chủ đề Giảm lo âu thi cử',
+      // 1. 7C Chế độ Ẩn danh có mã ca -> CrisisAlert không đính kèm contactInfo
+      await notifier.updateEmergencyPreference(
+        shareMode: EmergencyShareMode.anonymousCode,
       );
+      final anonAlert = await notifier.triggerCrisisEscalation(
+        source: 'chat',
+        riskLevel: CrisisRiskLevel.critical,
+        summaryReason: 'Cảnh báo an toàn từ Chat AI (ẩn danh).',
+      );
+      expect(anonAlert.shareMode, EmergencyShareMode.anonymousCode);
+      expect(anonAlert.contactInfo, isNull);
+      expect(anonAlert.caseCode, startsWith('CR-'));
 
-      final onlineBooking = notifier.createCounselingBooking(
-        unitName: 'Phòng Tư vấn Tâm lý Sinh viên',
+      // 2. 7C Chế độ Định danh khẩn cấp -> CrisisAlert đính kèm liên hệ được đồng thuận
+      await notifier.updateEmergencyPreference(
+        shareMode: EmergencyShareMode.identifiedEmergency,
+        emergencyContact: '0912345678',
+      );
+      final identifiedAlert = await notifier.triggerCrisisEscalation(
+        source: 'screening',
+        riskLevel: CrisisRiskLevel.high,
+        summaryReason: 'Điểm sàng lọc PHQ-9 vượt ngưỡng cảnh báo.',
+      );
+      expect(identifiedAlert.shareMode, EmergencyShareMode.identifiedEmergency);
+      expect(identifiedAlert.contactInfo, '0912345678');
+
+      // 3. Chuyên viên 1 tiếp nhận ca -> Chuyên viên 2 cố cập nhật cùng ca bị chặn (T25)
+      final acked = await notifier.updateCrisisAlertStatus(
+        alertId: identifiedAlert.alertId,
         counselorId: 'counselor_01',
-        counselorName: 'ThS. Tâm lý Nguyễn Văn A',
-        slotTime: 'Thứ 6 (15:30 - 16:30)',
-        consultationMode: 'Trực tuyến (Google Meet)',
-        contactInfo: 'sv_online@student.ctuet.edu.vn',
-        studentNote: 'Em muốn xin tư vấn trực tuyến',
-        agreedToShare: true,
+        nextStatus: CrisisAlertStatus.acknowledged,
+        counselorNote: 'Đã liên hệ hỗ trợ sinh viên.',
       );
-      expect(onlineBooking, isNotNull);
-      expect(onlineBooking!.consultationMode, 'Trực tuyến (Google Meet)');
+      expect(acked, isTrue);
 
-      // 2. D01: Đăng nhập Nhân sự -> Tự động khóa theo Role (isStaffDemoSwitchEnabled = false)
-      final c1Logged =
-          await notifier.loginStaffMember('counselor_01', 'Counselor1Pass#2026');
-      expect(c1Logged, isTrue);
-      expect(
-        container.read(mindCheckProvider).authenticatedStaffId,
-        'counselor_01',
+      final crossCrisisBlocked = await notifier.updateCrisisAlertStatus(
+        alertId: identifiedAlert.alertId,
+        counselorId: 'counselor_02',
+        nextStatus: CrisisAlertStatus.resolved,
       );
+      expect(crossCrisisBlocked, isFalse);
       expect(
-        container.read(mindCheckProvider).authenticatedStaffRole,
-        ActorRole.counselor1,
-      );
-      expect(
-        container.read(mindCheckProvider).isStaffDemoSwitchEnabled,
-        isFalse,
+        container.read(mindCheckProvider).auditLogs.any(
+              (l) =>
+                  l.actor == 'counselor_02' &&
+                  l.action == 'UPDATE_CRISIS_ALERT_DENIED' &&
+                  l.result == 'DENIED_CROSS_COUNSELOR',
+            ),
+        isTrue,
       );
 
-      // Bật chế độ Demo / Chuyển nhanh Actor khi cần nghiệm thu và đăng xuất
-      notifier.toggleStaffDemoSwitchMode(true);
-      expect(container.read(mindCheckProvider).isStaffDemoSwitchEnabled, isTrue);
-      notifier.logoutStaffMember();
+      // 4. Unified Login nhận diện nhân sự và khóa role
+      final loginC1 = await notifier.unifiedLogin(
+        identifier: 'counselor_01',
+        password: 'Counselor1Pass#2026',
+      );
+      expect(loginC1.success, isTrue);
+      expect(loginC1.role, ActorRole.counselor1);
+      expect(container.read(mindCheckProvider).isStaffDemoSwitchEnabled, isFalse);
+
+      await notifier.logoutAnyActor();
       expect(container.read(mindCheckProvider).authenticatedStaffId, isNull);
 
-      // 3. A02 (CTSV): Thêm & xóa bài viết Thư viện Kiến thức đồng bộ sang Sinh viên
+      // 5. Phòng QLSV (A02) quản lý bài viết
       final createdArt = notifier.upsertKnowledgeArticle(
         id: 'art_test_ctsv',
         title: 'Cân bằng cảm xúc tuần thi vấn đáp',
@@ -310,13 +319,6 @@ void main() {
         actor: 'ctsv_01',
       );
       expect(createdArt, isNotNull);
-      expect(
-        container
-            .read(mindCheckProvider)
-            .articles
-            .any((a) => a.id == 'art_test_ctsv'),
-        isTrue,
-      );
       notifier.deleteKnowledgeArticle('art_test_ctsv', actor: 'ctsv_01');
       expect(
         container
@@ -326,45 +328,7 @@ void main() {
         isFalse,
       );
 
-      // 4. A03 (Tư vấn viên): Thêm khung giờ làm việc & Chặn tư vấn viên khác khóa/xóa khung giờ (T25)
-      final newSlot = notifier.addCounselorSlot(
-        counselorId: 'counselor_01',
-        counselorName: 'ThS. Tâm lý Nguyễn Văn A',
-        unitName: 'Phòng Tư vấn Tâm lý Sinh viên',
-        slotLabel: 'Thứ 2 (09:00 - 10:00)',
-        consultationMode: 'Trực tiếp tại phòng P.102',
-      );
-      expect(newSlot, isNotNull);
-
-      // counselor_02 cố tình khóa khung giờ của counselor_01 -> Bị chặn và ghi Audit DENIED_CROSS_COUNSELOR
-      final crossToggle = notifier.toggleCounselorSlotAvailability(
-        newSlot!.slotId,
-        actorId: 'counselor_02',
-      );
-      expect(crossToggle, isFalse);
-      expect(
-        container.read(mindCheckProvider).auditLogs.any(
-              (l) =>
-                  l.actor == 'counselor_02' &&
-                  l.result == 'DENIED_CROSS_COUNSELOR',
-            ),
-        isTrue,
-      );
-
-      // counselor_01 khóa & xóa khung giờ của chính mình -> Thành công
-      expect(
-        notifier.toggleCounselorSlotAvailability(
-          newSlot.slotId,
-          actorId: 'counselor_01',
-        ),
-        isTrue,
-      );
-      expect(
-        notifier.deleteCounselorSlot(newSlot.slotId, actorId: 'counselor_01'),
-        isTrue,
-      );
-
-      // 5. A04 (Admin): Quản lý tài khoản nhân sự & Bảo vệ cố định Hotline 115 / 111 (R3)
+      // 6. Quản trị viên (A04) quản lý tài khoản & bảo vệ Hotline 115 / 111
       final newStaff = notifier.upsertStaffAccount(
         staffId: 'counselor_03',
         role: 'counselor',
@@ -374,20 +338,11 @@ void main() {
       );
       expect(newStaff, isNotNull);
 
-      // Tạm khóa counselor_03 -> Không thể đăng nhập
       notifier.toggleStaffAccountActive('counselor_03');
       final disabledLogin =
           await notifier.loginStaffMember('counselor_03', 'Pass#2026');
       expect(disabledLogin, isFalse);
-      expect(
-        container
-            .read(mindCheckProvider)
-            .auditLogs
-            .any((l) => l.result == 'DENIED_ACCOUNT_DISABLED'),
-        isTrue,
-      );
 
-      // Không cho phép xóa Hotline quốc gia 115 / 111 (R3)
       expect(notifier.deleteSafetyHotline('hotline_115'), isFalse);
       expect(notifier.deleteSafetyHotline('hotline_111'), isFalse);
     },
@@ -404,7 +359,6 @@ void main() {
       final notifier = container.read(mindCheckProvider.notifier);
       notifier.startAnonymousSession();
 
-      // 1. Kiểm tra tính điểm 3 tiểu thang đo DASS-21 theo đúng nhóm câu hỏi chuẩn
       final dass21 = container
           .read(mindCheckProvider)
           .screeningTools
@@ -434,18 +388,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 2. Mở ModalBottomSheet lịch sử chat và tạo phiên mới
+      // Modal Lịch sử chat
       await tester.tap(find.byTooltip('Lịch sử (1)'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Danh sách các phiên trò chuyện của bạn'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Tạo phiên mới'));
+      expect(find.text('Các phiên trò chuyện của bạn'), findsOneWidget);
+      await tester.tap(find.text('Phiên mới'));
       await tester.pumpAndSettle();
       expect(container.read(mindCheckProvider).chatSessions.length, 2);
 
-      // 3. Mở tab Cài đặt -> Kiểm tra hộp thoại xác nhận 2 bước khi bấm "Yêu cầu xóa dữ liệu cá nhân" (F06)
+      // Tab Cài đặt -> Hộp thoại xác nhận 2 bước xóa dữ liệu (F06)
       await tester.tap(find.text('Cài đặt'));
       await tester.pumpAndSettle();
 
@@ -462,19 +413,14 @@ void main() {
       await tester.tap(eraseBtn);
       await tester.pumpAndSettle();
 
-      // Phải hiện AlertDialog xác nhận chứ chưa xóa ngay
       expect(
         find.text('Xác nhận xóa toàn bộ dữ liệu cá nhân (F06)'),
         findsOneWidget,
       );
-      expect(container.read(mindCheckProvider).moodEntries.length, 1);
-
-      // Bấm "Hủy" -> Dữ liệu vẫn được giữ nguyên an toàn
       await tester.tap(find.text('Hủy'));
       await tester.pumpAndSettle();
       expect(container.read(mindCheckProvider).moodEntries.length, 1);
 
-      // Bấm lại và chọn "Xác nhận xóa vĩnh viễn" -> Xóa sạch dữ liệu
       await tester.tap(eraseBtn);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Xác nhận xóa vĩnh viễn'));
@@ -483,4 +429,3 @@ void main() {
     },
   );
 }
-

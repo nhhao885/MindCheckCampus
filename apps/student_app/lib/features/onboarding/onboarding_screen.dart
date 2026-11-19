@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
+import '../../app/theme.dart';
+import '../../shared/api_service.dart';
 import '../../shared/models.dart';
 import '../support/support_booking_screen.dart';
 
@@ -19,7 +21,13 @@ void showCompanionPersonalizationModal(BuildContext context, WidgetRef ref) {
       return StatefulBuilder(
         builder: (context, setModalState) {
           return AlertDialog(
-            title: const Text('Cá nhân hóa người bạn AI'),
+            title: const Row(
+              children: [
+                Icon(Icons.tune_rounded, color: AppColors.healingTeal),
+                SizedBox(width: 8),
+                Expanded(child: Text('Cá nhân hóa người bạn AI')),
+              ],
+            ),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -28,7 +36,7 @@ void showCompanionPersonalizationModal(BuildContext context, WidgetRef ref) {
                     controller: nameCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Tên gọi của AI',
-                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.badge_outlined),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -37,15 +45,17 @@ void showCompanionPersonalizationModal(BuildContext context, WidgetRef ref) {
                     isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Cách xưng hô',
-                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.record_voice_over_outlined),
                     ),
                     items: const [
                       DropdownMenuItem(
-                          value: 'bạn - mình',
-                          child: Text('Gọi "bạn" — Xưng "mình"')),
+                        value: 'bạn - mình',
+                        child: Text('Gọi "bạn" — Xưng "mình"'),
+                      ),
                       DropdownMenuItem(
-                          value: 'em - mình',
-                          child: Text('Gọi "em" — Xưng "mình"')),
+                        value: 'em - mình',
+                        child: Text('Gọi "em" — Xưng "mình"'),
+                      ),
                     ],
                     onChanged: (v) => setModalState(() => pronoun = v!),
                   ),
@@ -55,15 +65,17 @@ void showCompanionPersonalizationModal(BuildContext context, WidgetRef ref) {
                     isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Phong cách trò chuyện',
-                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.auto_awesome_outlined),
                     ),
                     items: const [
                       DropdownMenuItem(
-                          value: 'ấm áp, gần gũi',
-                          child: Text('Ấm áp, gần gũi')),
+                        value: 'ấm áp, gần gũi',
+                        child: Text('Ấm áp, gần gũi'),
+                      ),
                       DropdownMenuItem(
-                          value: 'nhẹ nhàng, khích lệ',
-                          child: Text('Nhẹ nhàng, khích lệ')),
+                        value: 'nhẹ nhàng, khích lệ',
+                        child: Text('Nhẹ nhàng, khích lệ'),
+                      ),
                     ],
                     onChanged: (v) => setModalState(() => tone = v!),
                   ),
@@ -119,20 +131,97 @@ class OnboardingFlowScreen extends ConsumerStatefulWidget {
 
 class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
   int _step = 0;
+  // R2 & T02: Tuyệt đối không tích sẵn
   bool _policyChecked = false;
+  bool _isFinishing = false;
+  String? _stepError;
+
+  EmergencyShareMode _shareMode = EmergencyShareMode.anonymousCode;
+  final TextEditingController _emergencyContactCtrl = TextEditingController();
   final TextEditingController _nicknameCtrl =
       TextEditingController(text: 'MindCheck');
   String _selectedPronoun = 'bạn - mình';
   String _selectedTone = 'ấm áp, gần gũi';
 
   @override
+  void initState() {
+    super.initState();
+    final snap = ref.read(mindCheckProvider);
+    _shareMode = snap.emergencyShareMode;
+    final defaultContact = snap.emergencyContactInfo.isNotEmpty
+        ? snap.emergencyContactInfo
+        : (snap.userEmail ?? '');
+    _emergencyContactCtrl.text = defaultContact;
+    _nicknameCtrl.text = snap.companionPref.nickname;
+    final p = '${snap.companionPref.userPronoun} - ${snap.companionPref.aiPronoun}';
+    if (p == 'bạn - mình' || p == 'em - mình') {
+      _selectedPronoun = p;
+    }
+    if (snap.companionPref.tone == 'ấm áp, gần gũi' ||
+        snap.companionPref.tone == 'nhẹ nhàng, khích lệ') {
+      _selectedTone = snap.companionPref.tone;
+    }
+  }
+
+  @override
   void dispose() {
+    _emergencyContactCtrl.dispose();
     _nicknameCtrl.dispose();
     super.dispose();
   }
 
+  bool _validatePrivacyAndEmergencyStep() {
+    if (!_policyChecked) {
+      setState(() {
+        _stepError =
+            'Vui lòng xác nhận đã đọc và đồng ý Chính sách quyền riêng tư.';
+      });
+      return false;
+    }
+    if (_shareMode == EmergencyShareMode.identifiedEmergency) {
+      final contact = _emergencyContactCtrl.text.trim();
+      if (!MindCheckApiService.isValidContactInfo(contact)) {
+        setState(() {
+          _stepError =
+              'Chế độ Định danh khẩn cấp cần SĐT hoặc Email hợp lệ để chuyên viên có thể liên hệ khi nguy cấp.';
+        });
+        return false;
+      }
+    }
+    setState(() => _stepError = null);
+    return true;
+  }
+
+  Future<void> _finishOnboarding() async {
+    setState(() => _isFinishing = true);
+    final parts = _selectedPronoun.split(' - ');
+    final notifier = ref.read(mindCheckProvider.notifier);
+
+    await notifier.completeStudentOnboarding(
+      emergencyShareMode: _shareMode,
+      emergencyContact: _emergencyContactCtrl.text.trim(),
+    );
+
+    notifier.updateCompanionPreference(
+      CompanionPreference(
+        nickname: _nicknameCtrl.text.trim().isEmpty
+            ? 'MindCheck'
+            : _nicknameCtrl.text.trim(),
+        userPronoun: parts[0],
+        aiPronoun: parts[1],
+        tone: _selectedTone,
+      ),
+    );
+
+    if (mounted) {
+      setState(() => _isFinishing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final userEmail = ref.watch(mindCheckProvider.select((s) => s.userEmail));
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final screenWidth = constraints.maxWidth;
@@ -140,9 +229,10 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
         final isUltraCompact = screenWidth < 375;
 
         return Scaffold(
+          backgroundColor: AppColors.healingCanvas,
           appBar: AppBar(
             backgroundColor: Colors.white,
-            foregroundColor: const Color(0xFF1E293B),
+            foregroundColor: AppColors.slateText,
             surfaceTintColor: Colors.white,
             titleSpacing: isUltraCompact ? 8 : (isCompact ? 10 : 16),
             title: Row(
@@ -152,20 +242,23 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF3B5BDB),
+                      color: AppColors.healingTeal,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.psychology_alt_rounded,
-                        color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.spa_rounded,
+                      color: Colors.white,
+                      size: 19,
+                    ),
                   ),
                   const SizedBox(width: 8),
                 ],
                 Flexible(
                   child: Text(
-                    'MindCheck Campus 2.0',
+                    'Thiết lập không gian Sinh viên',
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: isUltraCompact ? 14 : 17,
+                      fontWeight: FontWeight.w800,
+                      fontSize: isUltraCompact ? 14 : 16.5,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -177,7 +270,8 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                 style: isCompact
                     ? TextButton.styleFrom(
                         padding: EdgeInsets.symmetric(
-                            horizontal: isUltraCompact ? 6 : 8),
+                          horizontal: isUltraCompact ? 6 : 8,
+                        ),
                         minimumSize: const Size(44, 34),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         visualDensity: VisualDensity.compact,
@@ -186,42 +280,39 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                      builder: (_) => const SafetySupportScreen()),
+                    builder: (_) => const SafetySupportScreen(),
+                  ),
                 ),
-                icon: const Icon(Icons.emergency_rounded,
-                    color: Colors.redAccent, size: 17),
+                icon: const Icon(
+                  Icons.emergency_rounded,
+                  color: AppColors.riskHigh,
+                  size: 17,
+                ),
                 label: Text(
-                  isUltraCompact
-                      ? 'SOS'
-                      : (isCompact ? 'Khẩn cấp' : 'Hỗ trợ an toàn (S21)'),
+                  isUltraCompact ? 'SOS' : 'Khẩn cấp 115',
                   style: TextStyle(
-                    color: Colors.redAccent,
+                    color: AppColors.riskHigh,
                     fontWeight: FontWeight.bold,
-                    fontSize: isUltraCompact ? 12 : 14,
+                    fontSize: isUltraCompact ? 12 : 13.5,
                   ),
                 ),
               ),
               if (widget.onOpenContaboConfig != null)
                 IconButton(
                   visualDensity: isCompact ? VisualDensity.compact : null,
-                  constraints: isCompact
-                      ? const BoxConstraints(minWidth: 34, minHeight: 34)
-                      : null,
-                  padding: isCompact ? const EdgeInsets.all(6) : null,
-                  tooltip: 'Cấu hình AI & Máy chủ Contabo',
+                  tooltip: 'Cấu hình Máy chủ & AI API',
                   onPressed: widget.onOpenContaboConfig,
-                  icon: const Icon(Icons.cloud_queue_rounded,
-                      color: Color(0xFF3B5BDB), size: 20),
+                  icon: const Icon(
+                    Icons.cloud_done_outlined,
+                    color: AppColors.healingTeal,
+                    size: 20,
+                  ),
                 ),
               IconButton(
                 visualDensity: isCompact ? VisualDensity.compact : null,
-                constraints: isCompact
-                    ? const BoxConstraints(minWidth: 34, minHeight: 34)
-                    : null,
-                padding: isCompact ? const EdgeInsets.all(6) : null,
-                tooltip: 'Cổng Nhà trường & Chuyên gia',
+                tooltip: 'Quay lại Cổng đăng nhập',
                 onPressed: widget.onOpenSchoolPortal,
-                icon: const Icon(Icons.admin_panel_settings_outlined, size: 20),
+                icon: const Icon(Icons.logout_rounded, size: 20),
               ),
             ],
           ),
@@ -229,20 +320,42 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
             child: SingleChildScrollView(
               padding: EdgeInsets.all(isCompact ? 16 : 24),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
+                constraints: const BoxConstraints(maxWidth: 600),
                 child: Column(
                   children: [
+                    if (userEmail != null && userEmail.isNotEmpty) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.healingTealSoft,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Text(
+                          'Tài khoản: $userEmail • Bước ${_step + 1}/4',
+                          style: const TextStyle(
+                            color: AppColors.healingTeal,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     Row(
                       children: List.generate(4, (idx) {
                         final active = idx <= _step;
                         return Expanded(
-                          child: Container(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
                             height: 6,
                             margin: const EdgeInsets.symmetric(horizontal: 4),
                             decoration: BoxDecoration(
                               color: active
-                                  ? const Color(0xFF3B5BDB)
-                                  : const Color(0xFFD8E0F0),
+                                  ? AppColors.healingTeal
+                                  : AppColors.healingBorder,
                               borderRadius: BorderRadius.circular(4),
                             ),
                           ),
@@ -250,14 +363,22 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                       }),
                     ),
                     const SizedBox(height: 16),
-                    Card(
-                      color: Colors.white,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24)),
-                      child: Padding(
-                        padding: EdgeInsets.all(isCompact ? 20 : 28),
-                        child: _buildStepBody(context),
+                    Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
+                        border: Border.all(color: AppColors.healingBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                       ),
+                      padding: EdgeInsets.all(isCompact ? 20 : 28),
+                      child: _buildStepBody(context),
                     ),
                   ],
                 ),
@@ -278,85 +399,60 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF3B5BDB), Color(0xFF5C7CFA)],
+                colors: [AppColors.healingTeal, Color(0xFF399E96)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(24),
             ),
-            child: const Icon(Icons.spa_rounded, size: 48, color: Colors.white),
+            child: const Icon(Icons.spa_rounded, size: 46, color: Colors.white),
           ),
           const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFFE6FCF5),
-              borderRadius: BorderRadius.circular(20),
+              color: AppColors.healingTealSoft,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
             child: const Text(
-              'Không gian đồng hành tâm lý học đường ẩn danh',
+              'Không gian chăm sóc sức khỏe tinh thần sinh viên',
               style: TextStyle(
-                color: Color(0xFF099268),
-                fontWeight: FontWeight.w600,
+                color: AppColors.healingTeal,
+                fontWeight: FontWeight.w700,
                 fontSize: 12,
               ),
             ),
           ),
           const SizedBox(height: 12),
           const Text(
-            'Người bạn đồng hành AI lắng nghe & thấu cảm cùng sinh viên',
-            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+            'Chào mừng bạn đến với không gian đồng hành ấm áp & riêng tư',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+              color: AppColors.slateText,
+              height: 1.3,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 10),
           const Text(
-            'Trò chuyện riêng tư theo liệu pháp nhận thức hành vi (CBT), tự nguyện kiểm tra sức khỏe tinh thần (PHQ-9, GAD-7, DASS-21) và kết nối chuyên gia tâm lý của trường bất cứ khi nào bạn sẵn sàng.',
+            'Trò chuyện nhẹ nhàng theo liệu pháp nhận thức hành vi (CBT), theo dõi cảm xúc mỗi ngày, tự nguyện sàng lọc (PHQ-9, GAD-7, DASS-21) và đặt lịch cùng chuyên gia tâm lý của trường khi bạn cần.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.black54, height: 1.45),
+            style: TextStyle(
+              color: AppColors.portalMutedText,
+              height: 1.5,
+              fontSize: 13.8,
+            ),
           ),
           const SizedBox(height: 24),
           SizedBox(
             width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              ),
+            child: FilledButton.icon(
               onPressed: () => setState(() => _step = 1),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.arrow_forward_rounded, size: 18),
-                  SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      'Bắt đầu tìm hiểu & Thiết lập quyền riêng tư',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              ),
-              onPressed: widget.onOpenSchoolPortal,
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.school_outlined, size: 18),
-                  SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      'Dành cho Phòng CTSV & Tư vấn viên nhà trường',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              label: const Text(
+                'Bắt đầu thiết lập quyền riêng tư',
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -370,44 +466,42 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Giá trị đồng hành & Giới hạn dịch vụ AI',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+            'Nguyên tắc đồng hành & Giới hạn của AI',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: AppColors.slateText,
+            ),
           ),
           const SizedBox(height: 14),
           _buildInfoTile(
             Icons.chat_bubble_outline_rounded,
-            'Bạn đồng hành định hướng CBT tiếng Việt',
-            'Lắng nghe không phán xét, hỗ trợ bạn tháo gỡ áp lực học tập, thi cử. Cuộc trò chuyện không tự động biến thành chẩn đoán y khoa.',
+            'Lắng nghe CBT — Không chẩn đoán bệnh lý',
+            'Bạn AI đồng hành không phán xét, giúp bạn bóc tách áp lực học tập và thi cử. AI không thay thế bác sĩ hay đưa ra chẩn đoán y khoa.',
           ),
           _buildInfoTile(
             Icons.memory_rounded,
-            'Quyền kiểm soát ghi nhớ tuyệt đối',
-            'AI chỉ lưu thông tin quan trọng khi được bạn đồng ý và bạn có thể chỉnh sửa hoặc xóa hoàn toàn bất cứ lúc nào.',
+            'Bạn toàn quyền kiểm soát trí nhớ AI',
+            'AI chỉ ghi nhớ thông tin khi bạn bấm đồng ý từng mục. Bạn có thể sửa hoặc xóa sạch dữ liệu cá nhân bất cứ lúc nào.',
           ),
           _buildInfoTile(
-            Icons.verified_user_outlined,
-            'Cơ chế an toàn hai lớp',
-            'Khi phát hiện dấu hiệu căng thẳng cao, hệ thống chủ động cung cấp danh bạ hỗ trợ khẩn cấp và cầu nối đặt lịch cùng chuyên gia trường.',
+            Icons.shield_outlined,
+            'Tách biệt ranh giới dữ liệu Nhà trường',
+            'Phòng QLSV chỉ xem thống kê ẩn danh toàn trường (k-Anonymity), tuyệt đối không đọc được đoạn chat hay kết quả sàng lọc của bạn.',
           ),
           const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                TextButton(
-                  onPressed: () => setState(() => _step = 0),
-                  child: const Text('Quay lại'),
-                ),
-                FilledButton(
-                  onPressed: () => setState(() => _step = 2),
-                  child: const Text('Tiếp tục: Chính sách bảo mật'),
-                ),
-              ],
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TextButton(
+                onPressed: () => setState(() => _step = 0),
+                child: const Text('Quay lại'),
+              ),
+              FilledButton(
+                onPressed: () => setState(() => _step = 2),
+                child: const Text('Tiếp tục: Quyền riêng tư'),
+              ),
+            ],
           ),
         ],
       );
@@ -419,62 +513,107 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Cam kết Bảo mật & Tách biệt Danh tính',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+            'Quyền riêng tư & Cơ chế bảo vệ khi khẩn cấp',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: AppColors.slateText,
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
+          const Text(
+            'Khi AI Chat hoặc bài Sàng lọc phát hiện dấu hiệu rủi ro cao, hệ thống luôn mở ngay màn hình hỗ trợ khẩn cấp (115 / 111) cho bạn và gửi cảnh báo đến Chuyên viên tâm lý trực ca theo chế độ bạn chọn bên dưới:',
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.portalMutedText,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 14),
+          _buildShareModeOption(
+            mode: EmergencyShareMode.anonymousCode,
+            icon: Icons.visibility_off_outlined,
+            title: 'Chế độ Ẩn danh có mã ca (Khuyên dùng)',
+            subtitle:
+                'Chuyên viên tâm lý chỉ nhận mã ca (VD: CR-8A2F) và mức độ rủi ro, KHÔNG thấy tên, email hay SĐT của bạn.',
+          ),
+          const SizedBox(height: 10),
+          _buildShareModeOption(
+            mode: EmergencyShareMode.identifiedEmergency,
+            icon: Icons.contact_phone_outlined,
+            title: 'Chế độ Định danh khẩn cấp',
+            subtitle:
+                'Cho phép Chuyên viên tâm lý trực ca nhìn thấy SĐT/Email liên hệ để chủ động gọi hỗ trợ khi có tín hiệu nguy cấp.',
+          ),
+          if (_shareMode == EmergencyShareMode.identifiedEmergency) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _emergencyContactCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'SĐT hoặc Email liên hệ khi khẩn cấp',
+                hintText: 'VD: 0912345678 hoặc sv@student.ctuet.edu.vn',
+                prefixIcon: Icon(Icons.phone_in_talk_outlined),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              color: AppColors.healingWarmSand,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.healingBorder),
             ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                    '• Trải nghiệm ẩn danh ngay từ đầu: Bạn không bắt buộc phải cung cấp tên thật, email hay mã số sinh viên để trò chuyện với AI.'),
-                SizedBox(height: 6),
-                Text(
-                    '• Bảo vệ trước nhà trường: Phòng Công tác sinh viên chỉ xem biểu đồ xu hướng tổng hợp toàn trường, không thể xem lịch sử chat hay điểm sàng lọc cá nhân.'),
-                SizedBox(height: 6),
-                Text(
-                    '• Chia sẻ có sự đồng ý: Chỉ khi bạn chủ động đặt lịch hẹn, thông tin liên hệ mới được gửi riêng cho tư vấn viên phụ trách.'),
-              ],
+            child: CheckboxListTile(
+              value: _policyChecked,
+              onChanged: (v) {
+                setState(() {
+                  _policyChecked = v ?? false;
+                  if (_policyChecked) _stepError = null;
+                });
+              },
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text(
+                'Tôi đã hiểu giới hạn của AI, đồng ý Chính sách quyền riêng tư và lựa chọn cơ chế bảo vệ khẩn cấp ở trên.',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: AppColors.slateText,
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 12),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _policyChecked,
-            onChanged: (v) => setState(() => _policyChecked = v ?? false),
-            title: const Text(
-              'Tôi đã đọc, hiểu rõ giới hạn của AI và đồng ý với Chính sách Quyền riêng tư của MindCheck Campus.',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+          if (_stepError != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _stepError!,
+              style: const TextStyle(
+                color: AppColors.riskHigh,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            controlAffinity: ListTileControlAffinity.leading,
-          ),
+          ],
           const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                TextButton(
-                  onPressed: () => setState(() => _step = 1),
-                  child: const Text('Quay lại'),
-                ),
-                FilledButton(
-                  onPressed:
-                      _policyChecked ? () => setState(() => _step = 3) : null,
-                  child: const Text('Tiếp tục cá nhân hóa AI'),
-                ),
-              ],
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TextButton(
+                onPressed: () => setState(() {
+                  _stepError = null;
+                  _step = 1;
+                }),
+                child: const Text('Quay lại'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (_validatePrivacyAndEmergencyStep()) {
+                    setState(() => _step = 3);
+                  }
+                },
+                child: const Text('Tiếp tục: Cá nhân hóa AI'),
+              ),
+            ],
           ),
         ],
       );
@@ -486,15 +625,23 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
       children: [
         const Text(
           'Cá nhân hóa người bạn đồng hành AI',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            color: AppColors.slateText,
+          ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 4),
+        const Text(
+          'Bạn có thể đổi lại tên gọi và cách xưng hô này bất cứ lúc nào trên thanh công cụ.',
+          style: TextStyle(fontSize: 12.5, color: AppColors.portalMutedText),
+        ),
+        const SizedBox(height: 14),
         TextField(
           controller: _nicknameCtrl,
           decoration: const InputDecoration(
             labelText: 'Đặt tên cho người bạn AI của bạn',
             prefixIcon: Icon(Icons.badge_outlined),
-            border: OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 12),
@@ -502,15 +649,18 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
           initialValue: _selectedPronoun,
           isExpanded: true,
           decoration: const InputDecoration(
-            labelText: 'Cách xưng hô bạn muốn sử dụng',
+            labelText: 'Cách xưng hô bạn thấy thoải mái',
             prefixIcon: Icon(Icons.record_voice_over_outlined),
-            border: OutlineInputBorder(),
           ),
           items: const [
             DropdownMenuItem(
-                value: 'bạn - mình', child: Text('Gọi "bạn" — Xưng "mình"')),
+              value: 'bạn - mình',
+              child: Text('Gọi "bạn" — Xưng "mình"'),
+            ),
             DropdownMenuItem(
-                value: 'em - mình', child: Text('Gọi "em" — Xưng "mình"')),
+              value: 'em - mình',
+              child: Text('Gọi "em" — Xưng "mình"'),
+            ),
           ],
           onChanged: (v) => setState(() => _selectedPronoun = v!),
         ),
@@ -521,43 +671,160 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
           decoration: const InputDecoration(
             labelText: 'Phong cách lắng nghe',
             prefixIcon: Icon(Icons.auto_awesome_outlined),
-            border: OutlineInputBorder(),
           ),
           items: const [
             DropdownMenuItem(
-                value: 'ấm áp, gần gũi', child: Text('Ấm áp, gần gũi')),
+              value: 'ấm áp, gần gũi',
+              child: Text('Ấm áp, gần gũi'),
+            ),
             DropdownMenuItem(
-                value: 'nhẹ nhàng, khích lệ',
-                child: Text('Nhẹ nhàng, khích lệ')),
+              value: 'nhẹ nhàng, khích lệ',
+              child: Text('Nhẹ nhàng, khích lệ'),
+            ),
           ],
           onChanged: (v) => setState(() => _selectedTone = v!),
         ),
-        const Divider(height: 28),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            onPressed: () {
-              final parts = _selectedPronoun.split(' - ');
-              ref.read(mindCheckProvider.notifier).startAnonymousSession();
-              ref.read(mindCheckProvider.notifier).updateCompanionPreference(
-                    CompanionPreference(
-                      nickname: _nicknameCtrl.text.trim().isEmpty
-                          ? 'MindCheck'
-                          : _nicknameCtrl.text.trim(),
-                      userPronoun: parts[0],
-                      aiPronoun: parts[1],
-                      tone: _selectedTone,
-                    ),
-                  );
-            },
-            icon: const Icon(Icons.shield_outlined),
-            label: const Text('Bắt đầu trò chuyện ẩn danh ngay'),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.healingTealSoft,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.verified_user_rounded,
+                color: AppColors.healingTeal,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Chế độ bảo vệ khẩn cấp đã chọn: ${_shareMode.displayLabel}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.healingTeal,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            TextButton(
+              onPressed: _isFinishing ? null : () => setState(() => _step = 2),
+              child: const Text('Quay lại'),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _isFinishing ? null : _finishOnboarding,
+                icon: _isFinishing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.check_circle_outline_rounded),
+                label: const Text(
+                  'Hoàn tất & Vào trò chuyện',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
+    );
+  }
+
+  Widget _buildShareModeOption({
+    required EmergencyShareMode mode,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    final selected = _shareMode == mode;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: () => setState(() {
+        _shareMode = mode;
+        _stepError = null;
+      }),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.healingTealSoft : Colors.white,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(
+            color: selected ? AppColors.healingTeal : AppColors.healingBorder,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: selected
+                  ? AppColors.healingTeal
+                  : AppColors.portalMutedText,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        icon,
+                        size: 16,
+                        color: selected
+                            ? AppColors.healingTeal
+                            : AppColors.slateText,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                            color: selected
+                                ? AppColors.healingTeal
+                                : AppColors.slateText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12.2,
+                      color: AppColors.portalMutedText,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -568,24 +835,34 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: const Color(0xFFEDF2FF),
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.healingTealSoft,
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: const Color(0xFF3B5BDB), size: 20),
+            child: Icon(icon, color: AppColors.healingTeal, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.slateText,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(subtitle,
-                    style:
-                        const TextStyle(fontSize: 13, color: Colors.black54)),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12.8,
+                    color: AppColors.portalMutedText,
+                    height: 1.4,
+                  ),
+                ),
               ],
             ),
           ),
@@ -594,4 +871,3 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
     );
   }
 }
-

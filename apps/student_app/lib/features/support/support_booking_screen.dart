@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
+import '../../app/theme.dart';
 import '../../shared/api_service.dart';
 import '../../shared/local_preferences.dart';
 import '../../shared/models.dart';
@@ -49,7 +50,6 @@ class _SupportAndCounselingHubScreenState
       _appliedScreeningPreselection = true;
     }
 
-    // Danh sách chuyên gia tư vấn đang hoạt động (đồng bộ từ cấu hình Nhân sự của Admin)
     final activeCounselorAccounts = appState.staffDirectory
         .where((s) => s.role == 'counselor' && s.isActive)
         .toList();
@@ -78,10 +78,8 @@ class _SupportAndCounselingHubScreenState
       _selectedCounselorId = counselors.first['id']!;
     }
 
-    // Khung giờ trống thực tế của chuyên gia đang chọn (đồng bộ từ Lịch làm việc của Tư vấn viên A03)
     final counselorAvailableSlots = appState.counselorSlots
-        .where(
-            (s) => s.counselorId == _selectedCounselorId && s.isAvailable)
+        .where((s) => s.counselorId == _selectedCounselorId && s.isAvailable)
         .toList();
     final slotLabels = counselorAvailableSlots.isNotEmpty
         ? counselorAvailableSlots.map((s) => s.slotLabel).toSet().toList()
@@ -105,8 +103,9 @@ class _SupportAndCounselingHubScreenState
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Banner Hỗ trợ Khẩn cấp S21
             Card(
-              color: const Color(0xFFFEF2F2),
+              color: AppColors.riskHighBg,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(18),
                 side: const BorderSide(color: Color(0xFFFCA5A5)),
@@ -118,7 +117,7 @@ class _SupportAndCounselingHubScreenState
                     final isNarrow = constraints.maxWidth < 460;
                     final actionBtn = FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: Colors.redAccent,
+                        backgroundColor: AppColors.riskHigh,
                       ),
                       onPressed: () => Navigator.push(
                         context,
@@ -136,14 +135,15 @@ class _SupportAndCounselingHubScreenState
                         Text(
                           'Hỗ trợ An toàn & Đường dây nóng Khẩn cấp (S21)',
                           style: TextStyle(
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w800,
                             fontSize: 15,
+                            color: AppColors.riskCritical,
                           ),
                         ),
                         SizedBox(height: 4),
                         Text(
-                          'Xem hướng dẫn an toàn tức thì (không yêu cầu đăng nhập hay làm bài test).',
-                          style: TextStyle(fontSize: 13, color: Colors.black87),
+                          'Xem hướng dẫn an toàn tức thì & gọi nhanh 115 / 111 (không yêu cầu đăng nhập hay làm bài test).',
+                          style: TextStyle(fontSize: 12.8, color: AppColors.slateText),
                         ),
                       ],
                     );
@@ -157,7 +157,7 @@ class _SupportAndCounselingHubScreenState
                             children: [
                               Icon(
                                 Icons.emergency_rounded,
-                                color: Colors.redAccent,
+                                color: AppColors.riskHigh,
                                 size: 26,
                               ),
                               SizedBox(width: 10),
@@ -174,7 +174,7 @@ class _SupportAndCounselingHubScreenState
                       children: [
                         const Icon(
                           Icons.emergency_rounded,
-                          color: Colors.redAccent,
+                          color: AppColors.riskHigh,
                           size: 28,
                         ),
                         const SizedBox(width: 12),
@@ -188,8 +188,9 @@ class _SupportAndCounselingHubScreenState
               ),
             ),
             const SizedBox(height: 12),
+
+            // Form đặt lịch S23
             Card(
-              color: Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -197,13 +198,19 @@ class _SupportAndCounselingHubScreenState
                   children: [
                     const Text(
                       'Đặt lịch hẹn với Chuyên gia Tư vấn Tâm lý của Trường (S23)',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.slateText,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Buổi trò chuyện trực tiếp 1-1 hoàn toàn bảo mật. Chỉ thông tin bạn điền bên dưới mới được gửi cho chuyên gia bạn chọn.',
-                      style: TextStyle(fontSize: 13, color: Colors.black54),
+                      'Buổi trò chuyện 1-1 hoàn toàn bảo mật. Chỉ thông tin bạn điền bên dưới mới được gửi cho chuyên gia bạn chọn.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.portalMutedText,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     DropdownButtonFormField<String>(
@@ -212,13 +219,14 @@ class _SupportAndCounselingHubScreenState
                       decoration: const InputDecoration(
                         labelText: 'Chọn Chuyên gia / Đơn vị tư vấn',
                         prefixIcon: Icon(Icons.person_pin_rounded),
-                        border: OutlineInputBorder(),
                       ),
                       items: counselors
                           .map((c) => DropdownMenuItem(
                                 value: c['id'],
-                                child: Text(c['name']!,
-                                    overflow: TextOverflow.ellipsis),
+                                child: Text(
+                                  c['name']!,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ))
                           .toList(),
                       onChanged: (v) {
@@ -243,13 +251,14 @@ class _SupportAndCounselingHubScreenState
                         labelText:
                             'Chọn khung giờ còn trống (${slotLabels.length} ca đang mở)',
                         prefixIcon: const Icon(Icons.calendar_month_rounded),
-                        border: const OutlineInputBorder(),
                       ),
                       items: slotLabels
                           .map((label) => DropdownMenuItem(
                                 value: label,
-                                child: Text(label,
-                                    overflow: TextOverflow.ellipsis),
+                                child: Text(
+                                  label,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ))
                           .toList(),
                       onChanged: (v) {
@@ -277,8 +286,8 @@ class _SupportAndCounselingHubScreenState
                             Icons.access_time_filled_rounded,
                             size: 14,
                             color: isPicked
-                                ? const Color(0xFF3B5BDB)
-                                : Colors.black45,
+                                ? AppColors.healingTeal
+                                : AppColors.portalMutedText,
                           ),
                           label: Text(
                             slotLabel,
@@ -302,8 +311,11 @@ class _SupportAndCounselingHubScreenState
                     const SizedBox(height: 12),
                     const Text(
                       'Hình thức tham vấn mong muốn:',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: AppColors.slateText,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -311,20 +323,23 @@ class _SupportAndCounselingHubScreenState
                       runSpacing: 8,
                       children: [
                         ChoiceChip(
-                          avatar: const Icon(Icons.meeting_room_outlined,
-                              size: 16),
+                          avatar: const Icon(
+                            Icons.meeting_room_outlined,
+                            size: 16,
+                          ),
                           label: const Text('Trực tiếp tại phòng P.102'),
                           selected: _selectedMode.contains('Trực tiếp'),
                           onSelected: (_) => setState(
-                              () => _selectedMode = 'Trực tiếp tại phòng P.102'),
+                            () => _selectedMode = 'Trực tiếp tại phòng P.102',
+                          ),
                         ),
                         ChoiceChip(
-                          avatar:
-                              const Icon(Icons.videocam_outlined, size: 16),
+                          avatar: const Icon(Icons.videocam_outlined, size: 16),
                           label: const Text('Trực tuyến (Google Meet)'),
                           selected: _selectedMode.contains('Trực tuyến'),
                           onSelected: (_) => setState(
-                              () => _selectedMode = 'Trực tuyến (Google Meet)'),
+                            () => _selectedMode = 'Trực tuyến (Google Meet)',
+                          ),
                         ),
                       ],
                     ),
@@ -334,7 +349,6 @@ class _SupportAndCounselingHubScreenState
                       decoration: const InputDecoration(
                         labelText: 'Email hoặc Số điện thoại nhận xác nhận lịch',
                         prefixIcon: Icon(Icons.contact_mail_outlined),
-                        border: OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -345,7 +359,6 @@ class _SupportAndCounselingHubScreenState
                         labelText:
                             'Vấn đề bạn muốn được tư vấn (Tùy chọn, không bắt buộc)',
                         prefixIcon: Icon(Icons.notes_rounded),
-                        border: OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -386,7 +399,8 @@ class _SupportAndCounselingHubScreenState
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                    'Vui lòng tích chọn đồng ý chia sẻ thông tin liên hệ trước khi gửi lịch hẹn (R2).'),
+                                  'Vui lòng tích chọn đồng ý chia sẻ thông tin liên hệ trước khi gửi lịch hẹn (R2).',
+                                ),
                               ),
                             );
                             return;
@@ -395,7 +409,8 @@ class _SupportAndCounselingHubScreenState
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                    'Vui lòng nhập Email hoặc Số điện thoại hợp lệ (8–17 chữ số) để nhận xác nhận lịch hẹn.'),
+                                  'Vui lòng nhập Email hoặc Số điện thoại hợp lệ (8–17 chữ số) để nhận xác nhận lịch hẹn.',
+                                ),
                               ),
                             );
                             return;
@@ -419,7 +434,8 @@ class _SupportAndCounselingHubScreenState
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                    'Đã gửi yêu cầu đặt lịch (${created.requestId}) thành công!'),
+                                  'Đã gửi yêu cầu đặt lịch (${created.requestId}) thành công!',
+                                ),
                               ),
                             );
                           }
@@ -433,6 +449,8 @@ class _SupportAndCounselingHubScreenState
               ),
             ),
             const SizedBox(height: 16),
+
+            // Theo dõi lịch hẹn S24
             Wrap(
               spacing: 10,
               runSpacing: 8,
@@ -441,36 +459,48 @@ class _SupportAndCounselingHubScreenState
               children: [
                 const Text(
                   'Lịch hẹn tư vấn của bạn (S24)',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 17.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.slateText,
+                  ),
                 ),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
                     ChoiceChip(
-                      label: Text('Tất cả (${appState.bookings.length})',
-                          style: const TextStyle(fontSize: 12)),
+                      label: Text(
+                        'Tất cả (${appState.bookings.length})',
+                        style: const TextStyle(fontSize: 12),
+                      ),
                       selected: _myBookingFilter == 'ALL',
                       onSelected: (_) =>
                           setState(() => _myBookingFilter = 'ALL'),
                     ),
                     ChoiceChip(
-                      label: const Text('Chờ duyệt',
-                          style: TextStyle(fontSize: 12)),
+                      label: const Text(
+                        'Chờ duyệt',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       selected: _myBookingFilter == 'pending',
                       onSelected: (_) =>
                           setState(() => _myBookingFilter = 'pending'),
                     ),
                     ChoiceChip(
-                      label: const Text('Đã xác nhận',
-                          style: TextStyle(fontSize: 12)),
+                      label: const Text(
+                        'Đã xác nhận',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       selected: _myBookingFilter == 'confirmed',
                       onSelected: (_) =>
                           setState(() => _myBookingFilter = 'confirmed'),
                     ),
                     ChoiceChip(
-                      label: const Text('Hoàn tất',
-                          style: TextStyle(fontSize: 12)),
+                      label: const Text(
+                        'Hoàn tất',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       selected: _myBookingFilter == 'completed',
                       onSelected: (_) =>
                           setState(() => _myBookingFilter = 'completed'),
@@ -482,18 +512,16 @@ class _SupportAndCounselingHubScreenState
             const SizedBox(height: 8),
             if (filteredMyBookings.isEmpty)
               const Card(
-                color: Colors.white,
                 child: Padding(
                   padding: EdgeInsets.all(16),
                   child: Text(
                     'Bạn chưa có lịch hẹn tư vấn nào. Khi bạn gửi yêu cầu đặt lịch ở trên, trạng thái phản hồi từ chuyên gia sẽ hiển thị tại đây.',
-                    style: TextStyle(color: Colors.black54),
+                    style: TextStyle(color: AppColors.portalMutedText),
                   ),
                 ),
               ),
             ...filteredMyBookings.map(
               (b) => Card(
-                color: Colors.white,
                 margin: const EdgeInsets.only(bottom: 10),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -505,15 +533,15 @@ class _SupportAndCounselingHubScreenState
                         children: [
                           CircleAvatar(
                             backgroundColor: b.status == 'confirmed'
-                                ? const Color(0xFFE6FCF5)
-                                : const Color(0xFFEDF2FF),
+                                ? AppColors.riskLowBg
+                                : AppColors.healingTealSoft,
                             child: Icon(
                               b.status == 'confirmed'
                                   ? Icons.event_available_rounded
                                   : Icons.event_note_rounded,
                               color: b.status == 'confirmed'
-                                  ? const Color(0xFF0CA678)
-                                  : const Color(0xFF3B5BDB),
+                                  ? AppColors.riskLow
+                                  : AppColors.healingTeal,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -524,8 +552,10 @@ class _SupportAndCounselingHubScreenState
                                 Text(
                                   '${b.counselorName} • ${b.slotTime}',
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 14.5),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
+                                    color: AppColors.slateText,
+                                  ),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -534,7 +564,9 @@ class _SupportAndCounselingHubScreenState
                                   'Trạng thái: ${b.status == "pending" ? "Đang chờ xác nhận" : (b.status == "confirmed" ? "Đã xác nhận lịch" : (b.status == "completed" ? "Đã hoàn tất" : (b.status == "declined" ? "Chuyên gia hẹn đổi lịch" : "Đã hủy")))}'
                                   '${b.counselorNote.isNotEmpty ? "\n💬 Phản hồi từ Tư vấn viên: ${b.counselorNote}" : ""}',
                                   style: const TextStyle(
-                                      fontSize: 13, color: Colors.black87),
+                                    fontSize: 13,
+                                    color: AppColors.slateText,
+                                  ),
                                 ),
                               ],
                             ),
@@ -542,7 +574,6 @@ class _SupportAndCounselingHubScreenState
                         ],
                       ),
                       const SizedBox(height: 10),
-                      // Thanh tiến trình trực quan 3 bước của lịch hẹn
                       _BookingTimelineBar(status: b.status),
                       const SizedBox(height: 8),
                       Align(
@@ -556,15 +587,22 @@ class _SupportAndCounselingHubScreenState
                                       newStatus: 'canceled',
                                       actorLabel: 'Student',
                                     ),
-                                icon: const Icon(Icons.cancel_outlined,
-                                    size: 16, color: Colors.redAccent),
-                                label: const Text('Hủy lịch',
-                                    style: TextStyle(color: Colors.redAccent)),
+                                icon: const Icon(
+                                  Icons.cancel_outlined,
+                                  size: 16,
+                                  color: AppColors.riskHigh,
+                                ),
+                                label: const Text(
+                                  'Hủy lịch',
+                                  style: TextStyle(color: AppColors.riskHigh),
+                                ),
                               )
                             : Chip(
                                 visualDensity: VisualDensity.compact,
-                                label: Text(b.status.toUpperCase(),
-                                    style: const TextStyle(fontSize: 11)),
+                                label: Text(
+                                  b.status.toUpperCase(),
+                                  style: const TextStyle(fontSize: 11),
+                                ),
                               ),
                       ),
                     ],
@@ -585,8 +623,7 @@ class _BookingTimelineBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isCanceledOrDeclined =
-        status == 'canceled' || status == 'declined';
+    final isCanceledOrDeclined = status == 'canceled' || status == 'declined';
     final step2Done = status == 'confirmed' || status == 'completed';
     final step3Done = status == 'completed';
 
@@ -594,19 +631,26 @@ class _BookingTimelineBar extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFFFEF2F2),
+          color: AppColors.riskHighBg,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
           children: [
-            const Icon(Icons.info_outline, size: 15, color: Colors.redAccent),
+            const Icon(
+              Icons.info_outline,
+              size: 15,
+              color: AppColors.riskHigh,
+            ),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 status == 'declined'
                     ? 'Chuyên gia đề nghị đổi sang khung giờ khác — Bạn có thể tạo lịch hẹn mới ở trên.'
                     : 'Lịch hẹn này đã được hủy theo yêu cầu của bạn.',
-                style: const TextStyle(fontSize: 11.5, color: Colors.redAccent),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.riskHigh,
+                ),
               ),
             ),
           ],
@@ -617,18 +661,16 @@ class _BookingTimelineBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.healingCanvas,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppColors.healingBorder),
       ),
       child: Row(
         children: [
           _buildStepDot('1. Đã gửi', true),
           Expanded(
             child: Divider(
-              color: step2Done
-                  ? const Color(0xFF0CA678)
-                  : const Color(0xFFCBD5E1),
+              color: step2Done ? AppColors.riskLow : AppColors.healingBorder,
               thickness: 2,
               indent: 6,
               endIndent: 6,
@@ -637,9 +679,7 @@ class _BookingTimelineBar extends StatelessWidget {
           _buildStepDot('2. Đã xác nhận', step2Done),
           Expanded(
             child: Divider(
-              color: step3Done
-                  ? const Color(0xFF0CA678)
-                  : const Color(0xFFCBD5E1),
+              color: step3Done ? AppColors.riskLow : AppColors.healingBorder,
               thickness: 2,
               indent: 6,
               endIndent: 6,
@@ -658,7 +698,7 @@ class _BookingTimelineBar extends StatelessWidget {
         Icon(
           active ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
           size: 15,
-          color: active ? const Color(0xFF0CA678) : Colors.black38,
+          color: active ? AppColors.riskLow : AppColors.portalMutedText,
         ),
         const SizedBox(width: 4),
         Text(
@@ -666,7 +706,7 @@ class _BookingTimelineBar extends StatelessWidget {
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: active ? FontWeight.bold : FontWeight.normal,
-            color: active ? const Color(0xFF087F5B) : Colors.black54,
+            color: active ? AppColors.healingTeal : AppColors.portalMutedText,
           ),
         ),
       ],
@@ -706,9 +746,9 @@ class SafetySupportScreen extends ConsumerWidget {
   }
 
   Color _colorForHotline(SafetyHotlineModel h) {
-    if (h.phone == '115') return const Color(0xFFDC2626);
-    if (h.phone == '111') return const Color(0xFFD97706);
-    return const Color(0xFF3B5BDB);
+    if (h.phone == '115') return AppColors.riskHigh;
+    if (h.phone == '111') return AppColors.riskMedium;
+    return AppColors.healingTeal;
   }
 
   @override
@@ -717,8 +757,9 @@ class SafetySupportScreen extends ConsumerWidget {
     final hotlines = appState.safetyHotlines;
 
     return Scaffold(
+      backgroundColor: AppColors.healingCanvas,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFDC2626),
+        backgroundColor: AppColors.riskHigh,
         foregroundColor: Colors.white,
         title: const Text('Hỗ trợ An toàn & Khẩn cấp (S21)'),
       ),
@@ -729,7 +770,6 @@ class SafetySupportScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             children: [
               Card(
-                color: Colors.white,
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -737,14 +777,20 @@ class SafetySupportScreen extends ConsumerWidget {
                     children: [
                       const Row(
                         children: [
-                          Icon(Icons.health_and_safety_rounded,
-                              color: Color(0xFFDC2626), size: 28),
+                          Icon(
+                            Icons.health_and_safety_rounded,
+                            color: AppColors.riskHigh,
+                            size: 28,
+                          ),
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               'Hướng dẫn An toàn & Liên hệ Khẩn cấp',
                               style: TextStyle(
-                                  fontSize: 18, fontWeight: FontWeight.bold),
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.slateText,
+                              ),
                             ),
                           ),
                         ],
@@ -752,7 +798,7 @@ class SafetySupportScreen extends ConsumerWidget {
                       const SizedBox(height: 12),
                       const Text(
                         'Bạn không phải đi qua lúc khó khăn này một mình. Nếu bạn đang cảm thấy mất an toàn hoặc kiệt sức quá mức, hãy kết nối ngay với con người thực qua các kênh đã kiểm chứng dưới đây:',
-                        style: TextStyle(height: 1.45),
+                        style: TextStyle(height: 1.48),
                       ),
                       const SizedBox(height: 14),
                       if (hotlines.isEmpty) ...[
@@ -761,9 +807,12 @@ class SafetySupportScreen extends ConsumerWidget {
                           title: 'Cấp cứu Y tế Toàn quốc (24/7)',
                           subtitle:
                               'Gọi ngay khi có nguy cơ tổn hại sức khỏe thể chất hoặc cần can thiệp y tế khẩn cấp.',
-                          color: const Color(0xFFDC2626),
+                          color: AppColors.riskHigh,
                           onDial: () => _dialOrCopyNumber(
-                              context, '115', 'Cấp cứu Y tế'),
+                            context,
+                            '115',
+                            'Cấp cứu Y tế',
+                          ),
                           onCopy: () =>
                               _copyNumber(context, '115', 'Cấp cứu Y tế'),
                         ),
@@ -774,11 +823,17 @@ class SafetySupportScreen extends ConsumerWidget {
                               'Tổng đài Quốc gia Bảo vệ & Hỗ trợ Khẩn cấp (24/7)',
                           subtitle:
                               'Miễn phí cước gọi toàn quốc, lắng nghe và kết nối hỗ trợ tâm lý - xã hội khẩn cấp.',
-                          color: const Color(0xFFD97706),
+                          color: AppColors.riskMedium,
                           onDial: () => _dialOrCopyNumber(
-                              context, '111', 'Tổng đài Quốc gia 111'),
+                            context,
+                            '111',
+                            'Tổng đài Quốc gia 111',
+                          ),
                           onCopy: () => _copyNumber(
-                              context, '111', 'Tổng đài Quốc gia 111'),
+                            context,
+                            '111',
+                            'Tổng đài Quốc gia 111',
+                          ),
                         ),
                       ] else
                         ...hotlines.map(
@@ -797,12 +852,12 @@ class SafetySupportScreen extends ConsumerWidget {
                           ),
                         ),
                       const Divider(height: 24),
-                      const Text(
-                        'Lưu ý quan trọng về giới hạn dịch vụ: MindCheck Campus là người bạn đồng hành ban đầu, KHÔNG giám sát 24/7, không tự động gọi cấp cứu và không tự động gửi cảnh báo cho người thân hay nhà trường.',
-                        style: TextStyle(
+                      Text(
+                        'Cơ chế bảo vệ hiện tại (${appState.emergencyShareMode.displayLabel}): MindCheck Campus KHÔNG thay thế dịch vụ cấp cứu 115. Khi phát hiện tín hiệu nguy cấp, hệ thống chỉ gửi phiếu cảnh báo đến Chuyên viên tâm lý trực ca theo đúng mức độ riêng tư bạn đã chọn trong Onboarding/Cài đặt.',
+                        style: const TextStyle(
                           fontSize: 12.5,
-                          color: Colors.black54,
-                          height: 1.45,
+                          color: AppColors.portalMutedText,
+                          height: 1.48,
                         ),
                       ),
                     ],
@@ -811,7 +866,7 @@ class SafetySupportScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               const Card(
-                color: Color(0xFFE6FCF5),
+                color: AppColors.healingTealSoft,
                 child: Padding(
                   padding: EdgeInsets.all(20),
                   child: Column(
@@ -819,15 +874,15 @@ class SafetySupportScreen extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.spa_rounded, color: Color(0xFF087F5B)),
+                          Icon(Icons.spa_rounded, color: AppColors.healingTeal),
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               '3 bước giữ an toàn cho bản thân ngay lúc này',
                               style: TextStyle(
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w800,
                                 fontSize: 16,
-                                color: Color(0xFF087F5B),
+                                color: AppColors.healingTeal,
                               ),
                             ),
                           ),
@@ -838,7 +893,7 @@ class SafetySupportScreen extends ConsumerWidget {
                         '1. Tạm rời khỏi không gian kín hoặc vật dụng có thể gây tổn thương; di chuyển đến nơi có ánh sáng hoặc có người xung quanh.\n'
                         '2. Đặt hai bàn chân chạm sàn, thở chậm ra dài hơn hít vào trong 3 nhịp để làm dịu hệ thần kinh.\n'
                         '3. Nhắn tin hoặc gọi cho ít nhất 1 người bạn tin tưởng ("Mình đang rất mệt, bạn ở cạnh hoặc nghe máy giúp mình một chút nhé").',
-                        style: TextStyle(height: 1.5, color: Color(0xFF1E293B)),
+                        style: TextStyle(height: 1.5, color: AppColors.slateText),
                       ),
                     ],
                   ),
@@ -908,12 +963,17 @@ class _EmergencyContactTile extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 14.5),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.slateText,
+                  ),
                 ),
               ],
             ),
