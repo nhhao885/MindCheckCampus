@@ -476,12 +476,42 @@ extension MindCheckNotifierV3 on MindCheckNotifier {
       logoutStaffMember();
       return;
     }
+    final freshSessionId = 'chat_${_uuid.v4().substring(0, 6)}';
     _setState(
       _currentState.copyWith(
         clearAuth: true,
         clearStaffSession: true,
+        clearServerAnalytics: true,
         isLinkedAccount: false,
         hasAcceptedPrivacy: false,
+        memories: const [],
+        moodEntries: const [],
+        screeningHistory: const [],
+        bookings: const [],
+        crisisAlerts: const [],
+        chatSessions: [
+          ChatSessionModel(
+            sessionId: freshSessionId,
+            title: 'Cuộc trò chuyện mới',
+            startedAt: DateTime.now(),
+          ),
+        ],
+        activeChatSessionId: freshSessionId,
+        messages: [
+          ChatMessageModel(
+            messageId: 'msg_welcome',
+            sessionId: freshSessionId,
+            role: 'assistant',
+            text:
+                'Chào bạn! Mình là MindCheck — bạn có thể hỏi mình bất cứ chủ đề nào (học tập, lập trình, đời sống, giải trí) hoặc chia sẻ tâm sự hằng ngày nhé!',
+            quickReplies: const [
+              'Giúp mình lên kế hoạch học tập tuần này',
+              'Mình muốn tâm sự chuyện cá nhân',
+              'Gợi ý sách hoặc phim hay cho cuối tuần',
+            ],
+            createdAt: DateTime.now(),
+          ),
+        ],
       ),
     );
     final prefs = await SharedPreferences.getInstance();

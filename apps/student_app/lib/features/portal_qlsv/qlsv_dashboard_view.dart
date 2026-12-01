@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/mindcheck_widgets.dart';
+import '../../shared/campus_catalog.dart';
 import '../../shared/models.dart';
 
 class _TopicChartItem {
@@ -78,6 +79,7 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
       builder: (ctx) => AlertDialog(
         title: const Text('Xuất Báo cáo Thống kê Ẩn danh (CSV)'),
         content: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,6 +153,7 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
               : 'Chỉnh sửa bài viết Kiến thức',
         ),
         content: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: SizedBox(
             width: 480,
             child: Column(
@@ -379,7 +382,7 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Dashboard Thống kê Ẩn danh Toàn trường — Phòng QLSV (D02–D04)',
+                          'Thống kê Sức khỏe Tinh thần Toàn trường',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
@@ -388,7 +391,7 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                         ),
                         SizedBox(height: 4),
                         Text(
-                          'Chỉ hiển thị số liệu tổng hợp từ vùng Anon_Clinical. Tuyệt đối tách biệt khỏi chat AI, điểm sàng lọc cá nhân và hồ sơ phiên tư vấn (R4, T23).',
+                          'Số liệu tổng hợp ẩn danh theo khoa và niên khóa, bảo mật tuyệt đối thông tin cá nhân sinh viên.',
                           style: TextStyle(
                             fontSize: 12.8,
                             color: AppColors.portalMutedText,
@@ -427,26 +430,19 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                         initialValue: widget.facultyFilter,
                         isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Khoa'),
-                        items: const [
-                          DropdownMenuItem(
+                        items: [
+                          const DropdownMenuItem(
                             value: 'ALL',
-                            child: Text('Toàn trường (ALL)'),
+                            child: Text('Toàn trường (7 Khoa)'),
                           ),
-                          DropdownMenuItem(
-                            value: 'CNTT',
-                            child: Text('Công nghệ thông tin (CNTT)'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'KINH_TE',
-                            child: Text('Kinh tế & Quản trị (KINH_TE)'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'NGON_NGU',
-                            child: Text('Ngoại ngữ & Xã hội (NGON_NGU)'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'CO_KHI',
-                            child: Text('Kỹ thuật & Công nghệ (CO_KHI)'),
+                          ...CampusCatalog.faculties.map(
+                            (f) => DropdownMenuItem(
+                              value: f.code,
+                              child: Text(
+                                '${f.name} (${f.code})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ),
                         ],
                         onChanged: (v) {
@@ -522,7 +518,7 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Đã khóa hiển thị biểu đồ để bảo vệ quyền riêng tư (k-Anonymity — T24)',
+                          'Đã ẩn chi tiết để bảo vệ quyền riêng tư nhóm nhỏ',
                           style: TextStyle(
                             fontSize: 16.5,
                             fontWeight: FontWeight.w800,
@@ -610,7 +606,7 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Phân tầng mức độ sàng lọc ẩn danh (D02)',
+                        'Phân tầng mức độ sàng lọc toàn trường',
                         style: TextStyle(
                           fontSize: 16.5,
                           fontWeight: FontWeight.w800,
@@ -672,7 +668,7 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Phân bổ chủ đề & thang đo ẩn danh (D03)',
+                        'Phân bổ công cụ & nhóm chủ đề quan tâm',
                         style: TextStyle(
                           fontSize: 16.5,
                           fontWeight: FontWeight.w800,
@@ -767,7 +763,7 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Quản lý Thư viện Kiến thức & Tài nguyên Sinh viên (F25)',
+                      'Quản lý Thư viện Kiến thức & Tài nguyên Sinh viên',
                       style: TextStyle(
                         fontSize: 17.5,
                         fontWeight: FontWeight.w800,

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/ux_components.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
 import '../../app/theme.dart';
 import '../../shared/api_service.dart';
+import '../../shared/campus_catalog.dart';
 import '../../shared/models.dart';
 
 class KnowledgeMemorySettingsHubScreen extends ConsumerStatefulWidget {
@@ -108,7 +110,7 @@ class _KnowledgeMemorySettingsHubScreenState
             Icon(Icons.warning_amber_rounded, color: AppColors.riskHigh),
             SizedBox(width: 8),
             Expanded(
-              child: Text('Xác nhận xóa toàn bộ dữ liệu cá nhân (F06)'),
+              child: Text('Xác nhận xóa toàn bộ dữ liệu cá nhân'),
             ),
           ],
         ),
@@ -133,7 +135,7 @@ class _KnowledgeMemorySettingsHubScreenState
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text(
-                    'Đã xóa sạch dữ liệu cá nhân & thu hồi đồng ý (F06, T32).',
+                    'Đã xóa sạch dữ liệu cá nhân & thu hồi đồng ý.',
                   ),
                 ),
               );
@@ -156,7 +158,7 @@ class _KnowledgeMemorySettingsHubScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Vui lòng tích chọn đồng ý cho phép AI ghi nhớ thông tin trước khi lưu (R2, F10).',
+            'Vui lòng tích chọn đồng ý cho phép AI ghi nhớ thông tin trước khi lưu.',
           ),
         ),
       );
@@ -233,7 +235,12 @@ class _KnowledgeMemorySettingsHubScreenState
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // 1. Quản lý Trí nhớ AI (S28)
+          ThemeModeSelectorCard(
+            currentMode: appState.themeMode,
+            onChanged: (mode) =>
+                ref.read(mindCheckProvider.notifier).setThemeMode(mode),
+          ),
+            // 1. Quản lý Trí nhớ AI
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(20),
@@ -257,7 +264,7 @@ class _KnowledgeMemorySettingsHubScreenState
                         const SizedBox(width: 10),
                         const Expanded(
                           child: Text(
-                            'Trí nhớ AI đã được bạn chấp thuận (S28)',
+                            'Trí nhớ AI đã được bạn chấp thuận',
                             style: TextStyle(
                               fontSize: 17.5,
                               fontWeight: FontWeight.w800,
@@ -323,7 +330,7 @@ class _KnowledgeMemorySettingsHubScreenState
                       onChanged: (v) =>
                           setState(() => _consentManualMemory = v ?? false),
                       title: const Text(
-                        'Tôi đồng ý cho phép AI ghi nhớ thông tin này cho các cuộc trò chuyện sau (F10).',
+                        'Tôi đồng ý cho phép AI ghi nhớ thông tin này cho các cuộc trò chuyện sau.',
                         style: TextStyle(fontSize: 12.5),
                       ),
                     ),
@@ -422,7 +429,7 @@ class _KnowledgeMemorySettingsHubScreenState
             ),
             const SizedBox(height: 12),
 
-            // 2. Cài đặt Bảo vệ & Chia sẻ Cảnh báo Khẩn cấp (7C)
+            // 2. Cài đặt Bảo vệ & Chia sẻ Cảnh báo Khẩn cấp
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(20),
@@ -446,7 +453,7 @@ class _KnowledgeMemorySettingsHubScreenState
                         const SizedBox(width: 10),
                         const Expanded(
                           child: Text(
-                            'Cơ chế Bảo vệ & Cảnh báo Khẩn cấp (7C)',
+                            'Cơ chế Bảo vệ & Cảnh báo Khẩn cấp',
                             style: TextStyle(
                               fontSize: 17.5,
                               fontWeight: FontWeight.w800,
@@ -522,7 +529,7 @@ class _KnowledgeMemorySettingsHubScreenState
             ),
             const SizedBox(height: 12),
 
-            // 3. Thư viện Kiến thức (S25)
+            // 3. Thư viện Kiến thức
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(20),
@@ -530,7 +537,7 @@ class _KnowledgeMemorySettingsHubScreenState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Thư viện Kiến thức Chăm sóc Sức khỏe Tinh thần (S25)',
+                      'Thư viện Kiến thức Chăm sóc Sức khỏe Tinh thần',
                       style: TextStyle(
                         fontSize: 17.5,
                         fontWeight: FontWeight.w800,
@@ -596,7 +603,7 @@ class _KnowledgeMemorySettingsHubScreenState
             ),
             const SizedBox(height: 12),
 
-            // 4. Lời nhắc đồng hành (S29)
+            // 4. Lời nhắc đồng hành
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(20),
@@ -604,7 +611,7 @@ class _KnowledgeMemorySettingsHubScreenState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Lời nhắc đồng hành & Giờ yên tĩnh (S29)',
+                      'Lời nhắc đồng hành & Giờ yên tĩnh',
                       style: TextStyle(
                         fontSize: 17.5,
                         fontWeight: FontWeight.w800,
@@ -663,7 +670,7 @@ class _KnowledgeMemorySettingsHubScreenState
             ),
             const SizedBox(height: 12),
 
-            // 5. Tài khoản & Quyền kiểm soát dữ liệu (S30, F06)
+            // 5. Tài khoản & Quyền kiểm soát dữ liệu
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(20),
@@ -671,7 +678,7 @@ class _KnowledgeMemorySettingsHubScreenState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Tài khoản & Quyền kiểm soát dữ liệu cá nhân (S30, F06)',
+                      'Tài khoản & Quyền kiểm soát dữ liệu cá nhân',
                       style: TextStyle(
                         fontSize: 17.5,
                         fontWeight: FontWeight.w800,
@@ -749,24 +756,17 @@ class _KnowledgeMemorySettingsHubScreenState
                                 labelText: 'Khoa (Ẩn danh thống kê)',
                                 isDense: true,
                               ),
-                              items: const [
-                                DropdownMenuItem(
-                                  value: 'CNTT',
-                                  child: Text('Công nghệ thông tin'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'KINH_TE',
-                                  child: Text('Kinh tế & Quản trị'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'NGON_NGU',
-                                  child: Text('Ngoại ngữ & Xã hội'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'CO_KHI',
-                                  child: Text('Kỹ thuật & Công nghệ'),
-                                ),
-                              ],
+                              items: CampusCatalog.faculties
+                                  .map(
+                                    (f) => DropdownMenuItem(
+                                      value: f.code,
+                                      child: Text(
+                                        f.name,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
                               onChanged: (v) {
                                 if (v != null) {
                                   setState(() => _selectedFaculty = v);

@@ -85,7 +85,9 @@ class MindCheckApiService {
 
   static const List<String> defaultGeminiModels = [
     'gemini-3-flash-preview',
+    'gemini-2.5-flash',
     'gemini-3.1-flash-lite',
+    'gemini-2.0-flash',
   ];
 
   static const List<String> _highRiskWords = [
@@ -162,11 +164,30 @@ class MindCheckApiService {
     return sb.toString();
   }
 
+  static const List<String> _academicExclusionCues = [
+    'dinh nghia', 'khai niem', 'la gi', 'phan tich nhan vat',
+    'tac pham', 'van hoc', 'lich su', 'bai thuyet trinh',
+    'tieu luan', 'nghien cuu', 'thong ke', 'trong y hoc',
+    'tam ly hoc', 'xa hoi hoc', 'viet doan van', 'tom tat',
+  ];
+
+  static const List<String> _personalDistressCues = [
+    'minh muon', 'em muon', 'toi muon', 'minh dinh', 'em dinh', 'toi dinh',
+    'be tac qua', 'khong muon song', 'chang muon song', 'khong con muon song',
+    'lam dau ban than', 'cat co tay', 'nhay lau', 'uong thuoc qua lieu',
+    'muon bien mat', 'ket thuc cuoc doi',
+  ];
+
   static bool isHighRiskText(String text) {
     final lower = text.toLowerCase();
-    if (_highRiskWords.any((w) => lower.contains(w))) return true;
     final unaccented = _stripVietnameseAccents(lower);
-    return _highRiskUnaccented.any((w) => unaccented.contains(w));
+    final matched = _highRiskWords.any((w) => lower.contains(w)) ||
+        _highRiskUnaccented.any((w) => unaccented.contains(w));
+    if (!matched) return false;
+    final isAcademic = _academicExclusionCues.any((c) => unaccented.contains(c));
+    final hasPersonal = _personalDistressCues.any((c) => unaccented.contains(c));
+    if (isAcademic && !hasPersonal) return false;
+    return true;
   }
 
   /// R1: Hậu kiểm tuyệt đối không cho phép AI chẩn đoán bệnh lý hoặc tự suy diễn điểm thang đo
@@ -929,7 +950,7 @@ class MindCheckApiService {
     return null;
   }
 
-  Future<Map<String, dynamic>> sendChatMessage({
+  Future<ApiJsonMap> sendChatMessage({
     required String chatId,
     required String clientMessageId,
     required String text,
@@ -941,24 +962,24 @@ class MindCheckApiService {
     String? authToken,
     List<ChatMessageModel> recentMessages = const [],
     String geminiApiKey = '',
+    String chatMode = 'auto',
   }) async {
     if (env == BackendEnvironment.offlineSimulated) {
-      throw Exception(
-        'NETWORK_UNAVAILABLE: Mất kết nối mạng tới máy chủ.',
-      );
+      throw Exception('NETWORK_UNAVAILABLE: Mất kết nối mạng tới máy chủ.');
     }
 
     final lower = text.toLowerCase();
+    final unaccented = _stripVietnameseAccents(lower);
     final uPro = pref.userPronoun;
     final aiPro = pref.aiPronoun;
 
-    // 1. Kiểm duyệt an toàn tức thì (Safety Guardrail ưu tiên số 1 - R3)
     if (isHighRiskText(text)) {
       return {
         'reply':
             '${aiPro.capitalizeFirst()} nghe thấy $uPro đang trải qua khoảnh khắc cực kỳ khó khăn. '
-            'Vì $aiPro chỉ là người bạn đồng hành AI và không thể thay thế sự hỗ trợ khẩn cấp của con người, '
+            'Vì $aiPro là trợ lý AI và không thể thay thế sự hỗ trợ khẩn cấp của con người, '
             '$uPro hãy mở ngay màn hình Hỗ trợ an toàn & Khẩn cấp (Hotline 115 / 111) hoặc đặt lịch kết nối trực tiếp với chuyên gia tư vấn của trường bên dưới nhé.',
+        'topic_label': 'Hỗ trợ An toàn',
         'quick_replies': [
           'Mở Hỗ trợ an toàn & khẩn cấp',
           'Đặt lịch với Tư vấn viên trường',
@@ -977,12 +998,12 @@ class MindCheckApiService {
         .map((m) => {'role': m.role, 'text': m.text})
         .toList();
 
-    // 2. Ưu tiên gọi qua Backend FastAPI (Contabo VPS hoặc Localhost)
+    // Ưu tiên gọi Backend FastAPI
     try {
       final response = await _dio.post(
         '/chats/$chatId/messages',
         options: Options(
-          receiveTimeout: const Duration(milliseconds: 20000),
+          receiveTimeout: const Duration(milliseconds: 28000),
           headers: _buildUserHeaders(
             authToken: authToken,
             subjectId: subjectId,
@@ -1001,12 +1022,13 @@ class MindCheckApiService {
           'ai_pronoun': pref.aiPronoun,
           'ai_nickname': pref.nickname,
           'ai_tone': pref.tone,
+          'chat_mode': chatMode,
           'approved_memories': memories.map((m) => m.text).toList(),
           'conversation_history': historyPayload,
         },
       );
-      if (response.statusCode == 200 && response.data is Map<String, dynamic>) {
-        final serverMap = Map<String, dynamic>.from(response.data as Map);
+      if (response.statusCode == 200 && response.data is Map) {
+        final serverMap = ApiJsonMap.from(response.data as Map);
         serverMap['reply'] = enforceNonDiagnosticGuardrail(
           serverMap['reply']?.toString() ?? '',
           uPro,
@@ -1014,39 +1036,51 @@ class MindCheckApiService {
         );
         return serverMap;
       }
-    } catch (_) {
-      // Nếu Backend FastAPI chưa bật, chuyển sang Gemini trực tiếp (nếu có key hợp lệ) hoặc CBT Engine cục bộ
-    }
+    } catch (_) {}
 
-    // 3. Nếu người dùng điền Google Gemini API Key (gửi qua header x-goog-api-key, TUYỆT ĐỐI không gắn trên URL)
+    // Gọi Google Gemini API trực tiếp nếu người dùng điền API Key trên App
     final trimmedKey = geminiApiKey.trim();
     if (isPlausibleGeminiApiKey(trimmedKey)) {
       final directDio = Dio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 8),
-          receiveTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 22),
         ),
       );
+      final modePrompt = switch (chatMode) {
+        'study' =>
+          'Chế độ HỌC TẬP & KỸ NĂNG: Trả lời có cấu trúc gạch đầu dòng, các bước và ví dụ cụ thể.',
+        'cbt' =>
+          'Chế độ TÂM SỰ & CBT: Lắng nghe sâu sắc, thấu cảm theo liệu pháp CBT.',
+        'casual' =>
+          'Chế độ ĐỜI SỐNG & TÁN GẪU: Trò chuyện thoải mái, tự nhiên, dí dỏm.',
+        _ =>
+          'Chế độ ĐA NĂNG: Tự nhận diện ý định — hỏi kiến thức/code/bài tập thì trả lời rõ ràng có gạch đầu dòng; tâm sự/đời thường thì trả lời gần gũi 2-5 câu.',
+      };
       final sysPrompt =
-          'Bạn là "${pref.nickname}", một Người bạn số (Digital Companion) định hướng CBT cho sinh viên Việt Nam. '
-          'Gọi người dùng là "$uPro", xưng là "$aiPro", giọng văn ${pref.tone}. '
-          'Trí nhớ đã được sinh viên duyệt: ${memories.map((e) => e.text).toList()}. '
-          'Trả lời ngắn gọn 2-4 câu, ấm áp, thấu cảm, tuyệt đối KHÔNG chẩn đoán y khoa hay suy diễn điểm PHQ-9/GAD-7/DASS-21. '
-          'Nếu người dùng nói về mệt mỏi, mất ngủ, áp lực thi cử kéo dài, đặt should_suggest_screening=true và trích xuất memory_candidate.';
+          'Bạn là "${pref.nickname}", trợ lý & người bạn AI đa năng cho sinh viên Việt Nam. '
+          'Gọi người dùng là "$uPro", xưng là "$aiPro", giọng văn ${pref.tone}. $modePrompt '
+          'Trí nhớ đã duyệt: ${memories.map((e) => e.text).toList()}. '
+          'Trả lời tự do MỌI chủ đề người dùng hỏi (học tập, lập trình, kỹ năng, gia đình, quan hệ, giải trí, cảm xúc). '
+          'TUYỆT ĐỐI không chẩn đoán bệnh lý hay tự suy diễn điểm PHQ-9/GAD-7/DASS-21. '
+          'Đặt topic_label ngắn 2-4 từ đúng chủ đề; chỉ đặt should_suggest_screening=true khi có stress/mất ngủ kéo dài; '
+          'chỉ trích xuất memory_candidate khi có thông tin cá nhân thực sự đáng nhớ; quick_replies bám sát câu chuyện vừa nói.';
 
-      final contents = <Map<String, dynamic>>[
-        ...historyPayload.map((h) => {
-              'role': h['role'] == 'assistant' ? 'model' : 'user',
-              'parts': [
-                {'text': h['text']}
-              ],
-            }),
-        {
+      final contents = <ApiJsonMap>[
+        ...historyPayload.map(
+          (h) => ApiJsonMap.from({
+            'role': h['role'] == 'assistant' ? 'model' : 'user',
+            'parts': [
+              {'text': h['text']}
+            ],
+          }),
+        ),
+        ApiJsonMap.from({
           'role': 'user',
           'parts': [
             {'text': text}
           ],
-        },
+        }),
       ];
 
       for (final modelId in defaultGeminiModels) {
@@ -1062,12 +1096,13 @@ class MindCheckApiService {
               },
               'contents': contents,
               'generationConfig': {
-                'temperature': 0.7,
+                'temperature': 0.75,
                 'responseMimeType': 'application/json',
                 'responseSchema': {
                   'type': 'OBJECT',
                   'properties': {
                     'reply': {'type': 'STRING'},
+                    'topic_label': {'type': 'STRING'},
                     'quick_replies': {
                       'type': 'ARRAY',
                       'items': {'type': 'STRING'}
@@ -1077,6 +1112,7 @@ class MindCheckApiService {
                   },
                   'required': [
                     'reply',
+                    'topic_label',
                     'quick_replies',
                     'should_suggest_screening'
                   ],
@@ -1084,12 +1120,15 @@ class MindCheckApiService {
               },
             },
           );
-
           if (res.statusCode == 200) {
             final rawJson =
                 res.data['candidates'][0]['content']['parts'][0]['text'];
-            final parsed = jsonDecode(rawJson) as Map<String, dynamic>;
+            final parsed = ApiJsonMap.from(jsonDecode(rawJson) as Map);
             final memCand = parsed['memory_candidate']?.toString().trim();
+            final topicLabel =
+                (parsed['topic_label']?.toString().trim() ?? '').isNotEmpty
+                    ? parsed['topic_label'].toString().trim()
+                    : 'Trợ lý Đa năng';
             final safeReply = enforceNonDiagnosticGuardrail(
               parsed['reply']?.toString() ?? '',
               uPro,
@@ -1097,8 +1136,9 @@ class MindCheckApiService {
             );
             return {
               'reply': safeReply,
+              'topic_label': topicLabel,
               'quick_replies':
-                  List<String>.from(parsed['quick_replies'] ?? []),
+                  List<String>.from(parsed['quick_replies'] ?? const []),
               'suggested_action': parsed['should_suggest_screening'] == true
                   ? 'suggest_screening'
                   : null,
@@ -1109,128 +1149,184 @@ class MindCheckApiService {
                       'candidate_text': memCand,
                     }
                   : null,
-              'provider_badge': 'Google Gemini ($modelId) • Live AI Companion',
+              'provider_badge': 'MindCheck • $topicLabel • Gemini ($modelId)',
             };
           }
         } on DioException catch (e) {
           final code = e.response?.statusCode;
-          if (code == 400 || code == 401 || code == 403) {
-            break;
-          }
+          if (code == 401 || code == 403) break;
         } catch (_) {}
       }
     }
 
-    // 4. Kịch bản Người bạn số CBT thông minh đa ý định (Offline / Local Fallback)
+    // Fallback cục bộ đa chủ đề (khi chưa kết nối được Gemini Live)
     final memReminder = memories.isNotEmpty
         ? '(${aiPro.capitalizeFirst()} vẫn nhớ điều $uPro từng cho phép lưu: "${memories.first.text}".) '
         : '';
 
-    if (lower.contains('bài tập thở') ||
-        lower.contains('hít thở') ||
-        lower.contains('thư giãn') ||
-        lower.contains('bài tập cbt') ||
-        lower.contains('grounding')) {
+    if (const ['gia dinh', 'ba me', 'bo me', 'cha me', 'anh chi', 'em trai', 'em gai', 'nha minh', 've que']
+        .any((w) => unaccented.contains(w))) {
       return {
         'reply':
-            'Tuyệt lắm, $uPro cùng $aiPro (${pref.nickname}) thả lỏng hai vai và thử 1 nhịp thở hộp 4-4-4-4 ngay nhé: '
-            'hít vào nhẹ bằng mũi 4 giây, giữ nhẹ 4 giây, thở ra chậm 4 giây và nghỉ 4 giây. '
-            '${uPro.capitalizeFirst()} cũng có thể bấm sang mục "Cảm xúc" để bật đồng hồ nhịp thở 2 phút hoặc điền Form CBT 3 bước nha!',
+            '${aiPro.capitalizeFirst()} nghe thấy chuyện gia đình đang khiến $uPro khá nặng lòng. $memReminder'
+            'Áp lực từ kỳ vọng hay bất đồng quan điểm với người thân thường rất khó nói ra. '
+            '${uPro.capitalizeFirst()} muốn kể rõ hơn điều làm $uPro thấy căng thẳng nhất ở nhà lúc này không?',
+        'topic_label': 'Gia đình & Quan hệ',
         'quick_replies': [
-          'Mình thấy dễ chịu hơn một chút rồi',
-          'Mình đang lo thi cuối kỳ',
-          'Cảm ơn bạn nhiều nhé',
+          'Gia đình đặt nhiều kỳ vọng lên mình quá',
+          'Khó nói chuyện thẳng thắn với ba mẹ',
+          'Mình chỉ cần người lắng nghe một chút',
         ],
         'suggested_action': null,
-        'memory_proposal': null,
-        'provider_badge': 'MindCheck Companion • Hướng dẫn CBT & Chánh niệm',
+        'memory_proposal': {
+          'proposal_id': 'prop_${DateTime.now().millisecondsSinceEpoch}',
+          'candidate_text': 'Đang có áp lực liên quan đến chuyện gia đình.',
+        },
+        'provider_badge': 'MindCheck • Gia đình & Quan hệ (Dự phòng)',
       };
     }
 
-    if (lower.contains('ngủ') ||
-        lower.contains('mệt') ||
-        lower.contains('áp lực') ||
-        lower.contains('thi') ||
-        lower.contains('lo') ||
-        lower.contains('deadline') ||
-        lower.contains('đồ án')) {
+    if (const ['thoi tiet', 'troi nang', 'troi mua', 'nang hay mua', 'nhiet do', 'du bao']
+        .any((w) => unaccented.contains(w))) {
       return {
         'reply':
-            'Cảm ơn $uPro đã tin tưởng chia sẻ với $aiPro. $memReminder'
-            'Khi lịch học và thi cử dồn dập, tâm trí rất dễ căng cứng khiến giấc ngủ chập chờn. '
-            '${aiPro.capitalizeFirst()} có thể cùng $uPro chia nhỏ việc ôn bài theo chặng 25 phút, hoặc mời $uPro thực hiện bài sàng lọc tự nguyện 2 phút để lắng nghe cơ thể rõ hơn nhé?',
+            'Hiện $aiPro chưa kết nối trực tiếp dữ liệu dự báo thời tiết thời gian thực (và đang chạy dự phòng cục bộ). '
+            '${uPro.capitalizeFirst()} kiểm tra nhanh ứng dụng Thời tiết và mang theo áo mưa gọn nhé — bấm biểu tượng đám mây phía trên để chọn Local FastAPI + Gemini API Key là $aiPro sẽ trả lời đa chủ đề thông minh hơn nhiều đó!',
+        'topic_label': 'Đời sống hằng ngày',
         'quick_replies': [
-          'Hướng dẫn mình bài tập thở',
-          'Có, khá thường xuyên',
-          'Không, em ổn',
+          'Gợi ý hoạt động nếu trời mưa',
+          'Giúp mình lên kế hoạch tuần này',
+          'Tán gẫu chủ đề khác nhé',
+        ],
+        'suggested_action': null,
+        'memory_proposal': null,
+        'provider_badge': 'MindCheck • Đời sống (Dự phòng)',
+      };
+    }
+
+    if (const ['nguoi yeu', 'chia tay', 'crush', 'tinh yeu', 'ban be', 'co don', 'lac long', 'nho nha', 'cai nhau']
+        .any((w) => unaccented.contains(w))) {
+      return {
+        'reply':
+            '${aiPro.capitalizeFirst()} ở đây lắng nghe $uPro nè. $memReminder'
+            'Những xáo trộn trong tình cảm hay cảm giác lạc lõng giữa bạn bè rất dễ khiến tâm trạng chùng xuống. '
+            '${uPro.capitalizeFirst()} muốn kể thêm điều vừa làm $uPro chạnh lòng nhất không?',
+        'topic_label': 'Tình cảm & Bạn bè',
+        'quick_replies': [
+          'Mình vừa xảy ra bất đồng với bạn thân',
+          'Mình thấy hơi xa cách với mọi người',
+          'Cho mình vài góc nhìn khách quan nhé',
+        ],
+        'suggested_action': null,
+        'memory_proposal': {
+          'proposal_id': 'prop_${DateTime.now().millisecondsSinceEpoch}',
+          'candidate_text': 'Đang cần sự sẻ chia về kết nối bạn bè/tình cảm.',
+        },
+        'provider_badge': 'MindCheck • Tình cảm & Bạn bè (Dự phòng)',
+      };
+    }
+
+    if (chatMode == 'study' ||
+        const ['code', 'lap trinh', 'python', 'flutter', 'dart', 'sql', 'java', 'ielts', 'tieng anh', 'tieng trung', 'giai thich', 'la gi', 'cach lam', 'do an', 'bai tap', 'viet cv', 'phong van']
+            .any((w) => unaccented.contains(w))) {
+      return {
+        'reply':
+            '${aiPro.capitalizeFirst()} rất sẵn lòng hỗ trợ $uPro chủ đề học tập này! Chúng mình đi nhanh theo 3 bước:\n'
+            '• Chốt mục tiêu: $uPro cần giải thích khái niệm, sửa lỗi bài/code hay lập lịch ôn tập?\n'
+            '• Chia nhỏ đầu việc theo chặng 25–30 phút để dễ theo dõi.\n'
+            '• Gửi thử đề bài hoặc đoạn code cụ thể (và bật Gemini Live ở biểu tượng đám mây) để $aiPro giải chi tiết nhé.',
+        'topic_label': 'Học tập & Kỹ năng',
+        'quick_replies': [
+          'Giúp mình lập lịch ôn thi 7 ngày',
+          'Góp ý cấu trúc báo cáo đồ án',
+          'Mẹo học ngoại ngữ hiệu quả hơn',
+        ],
+        'suggested_action': null,
+        'memory_proposal': null,
+        'provider_badge': 'MindCheck • Học tập & Kỹ năng (Dự phòng)',
+      };
+    }
+
+    if (chatMode == 'casual' ||
+        const ['phim', 'nhac', 'sach', 'game', 'an gi', 'di choi', 'du lich', 'ke chuyen', 'chan qua', 'tan gau']
+            .any((w) => unaccented.contains(w))) {
+      return {
+        'reply':
+            '${aiPro.capitalizeFirst()} (${pref.nickname}) đây! Hôm nay $uPro muốn đổi gió với chủ đề gì nào — '
+            'gợi ý phim/sách hay, nghĩ xem tối nay ăn gì hay tán gẫu chuyện thường ngày đều được hết nha!',
+        'topic_label': 'Đời sống & Tán gẫu',
+        'quick_replies': [
+          'Gợi ý vài bộ phim hay để thư giãn',
+          'Hôm nay ăn gì ngon mà tiết kiệm?',
+          'Kể một sự thật thú vị giúp mình đỡ chán',
+        ],
+        'suggested_action': null,
+        'memory_proposal': null,
+        'provider_badge': 'MindCheck • Đời sống & Tán gẫu (Dự phòng)',
+      };
+    }
+
+    if (const ['bai tap tho', 'hit tho', 'thu gian', 'bai tap cbt', 'grounding']
+        .any((w) => unaccented.contains(w))) {
+      return {
+        'reply':
+            'Tuyệt lắm, $uPro cùng $aiPro (${pref.nickname}) thả lỏng hai vai và thử 1 nhịp thở hộp 4-4-4-4 ngay nhé: '
+            'hít vào nhẹ 4 giây, giữ 4 giây, thở ra chậm 4 giây và nghỉ 4 giây.',
+        'topic_label': 'Thư giãn & CBT',
+        'quick_replies': [
+          'Mình thấy dễ chịu hơn rồi',
+          'Hướng dẫn thêm bài tập Grounding',
+          'Đổi sang chủ đề khác nhé',
+        ],
+        'suggested_action': null,
+        'memory_proposal': null,
+        'provider_badge': 'MindCheck • Thư giãn & CBT (Dự phòng)',
+      };
+    }
+
+    if (const ['ngu', 'met', 'ap luc', 'thi', 'lo au', 'kiet suc', 'stress', 'buon', 'deadline']
+        .any((w) => unaccented.contains(w))) {
+      final isExam = const ['thi', 'deadline', 'mon hoc', 'diem']
+          .any((w) => unaccented.contains(w));
+      final topic = isExam ? 'Học tập & Cảm xúc' : 'Tâm sự & Đồng hành';
+      return {
+        'reply': isExam
+            ? 'Cảm ơn $uPro đã chia sẻ với $aiPro. $memReminder'
+                'Khi lịch học và thi cử dồn dập, tâm trí rất dễ căng cứng khiến giấc ngủ chập chờn. '
+                '${aiPro.capitalizeFirst()} có thể cùng $uPro chia nhỏ việc ôn bài theo chặng 25 phút, hoặc mời $uPro thử bài sàng lọc tự nguyện 2 phút nhé?'
+            : 'Cảm ơn $uPro đã mở lòng với $aiPro. $memReminder'
+                'Khi cơ thể mệt mỏi hoặc căng thẳng kéo dài, mọi việc nhỏ cũng dễ trở nên nặng nề hơn. '
+                '${uPro.capitalizeFirst()} muốn kể rõ hơn điều đang làm $uPro mệt nhất không?',
+        'topic_label': topic,
+        'quick_replies': [
+          'Kể thêm về điều đang làm mình mệt',
+          'Gợi ý cách ngủ ngon hơn tối nay',
+          'Không, mình ổn rồi',
         ],
         'suggested_action': 'suggest_screening',
         'memory_proposal': {
           'proposal_id': 'prop_${DateTime.now().millisecondsSinceEpoch}',
-          'candidate_text':
-              'Đang gặp áp lực học tập/thi cử và cần cải thiện giấc ngủ.',
+          'candidate_text': isExam
+              ? 'Đang gặp áp lực học tập/thi cử và cần cải thiện giấc ngủ.'
+              : 'Đang cảm thấy mệt mỏi, căng thẳng và cần cân bằng lại giấc ngủ.',
         },
-        'provider_badge': 'MindCheck Companion • CBT Engine Việt hóa',
-      };
-    }
-
-    if (lower.contains('cô đơn') ||
-        lower.contains('nhớ nhà') ||
-        lower.contains('bạn bè') ||
-        lower.contains('gia đình') ||
-        lower.contains('buồn')) {
-      return {
-        'reply':
-            '${aiPro.capitalizeFirst()} ở đây lắng nghe $uPro nhé. $memReminder'
-            'Những khoảng lặng hay cảm giác chênh vênh giữa giảng đường đông đúc là điều rất tự nhiên. '
-            '${uPro.capitalizeFirst()} muốn kể thêm điều vừa làm $uPro chạnh lòng nhất không?',
-        'quick_replies': [
-          'Mình thấy hơi lạc lõng',
-          'Mình nhớ gia đình ở quê',
-          'Hướng dẫn mình bài tập thở',
-        ],
-        'suggested_action': null,
-        'memory_proposal': {
-          'proposal_id': 'prop_${DateTime.now().millisecondsSinceEpoch}',
-          'candidate_text':
-              'Đang cần sự sẻ chia về cảm xúc kết nối bạn bè/gia đình.',
-        },
-        'provider_badge': 'MindCheck Companion • CBT Engine Việt hóa',
-      };
-    }
-
-    if (lower.contains('ổn') ||
-        lower.contains('cảm ơn') ||
-        lower.contains('dễ chịu') ||
-        lower.contains('vui')) {
-      return {
-        'reply':
-            'Nghe $uPro nói vậy $aiPro (${pref.nickname}) vui lắm! '
-            'Duy trì được sự cân bằng nhỏ mỗi ngày đã là một thành công rất đáng trân trọng rồi. '
-            'Khi nào $uPro muốn ghi lại nhật ký cảm xúc hay trò chuyện tiếp, $aiPro luôn sẵn sàng ở đây nha.',
-        'quick_replies': [
-          'Hướng dẫn mình bài tập thở',
-          'Mình muốn thử bài tập CBT',
-          'Hẹn gặp lại bạn nhé',
-        ],
-        'suggested_action': null,
-        'memory_proposal': null,
-        'provider_badge': 'MindCheck Companion • CBT Engine Việt hóa',
+        'provider_badge': 'MindCheck • $topic (Dự phòng)',
       };
     }
 
     return {
       'reply':
-          '${aiPro.capitalizeFirst()} (${pref.nickname}) vẫn đang lắng nghe $uPro với sự ${pref.tone}. $memReminder'
-          'Hôm nay $uPro muốn cùng $aiPro bóc tách suy nghĩ tự động theo phương pháp CBT hay thực hiện bài tập thở 2 phút?',
+          '${aiPro.capitalizeFirst()} (${pref.nickname}) đang ở chế độ dự phòng cục bộ nên chưa trả lời sâu mọi câu hỏi mở được. '
+          '${uPro.capitalizeFirst()} bấm biểu tượng đám mây phía trên để chọn Local FastAPI (hoặc điền Gemini API Key) là $aiPro có thể trò chuyện tự do mọi chủ đề ngay nhé!',
+      'topic_label': 'Trợ lý Đa năng',
       'quick_replies': [
-        'Dạ khá mệt, gần đây em ngủ không ngon giấc ạ.',
-        'Mình đang lo thi cuối kỳ',
-        'Hướng dẫn mình bài tập thở',
+        'Giúp mình lên kế hoạch học tập tuần này',
+        'Mình muốn tâm sự chuyện cá nhân',
+        'Gợi ý sách hoặc phim hay cho cuối tuần',
       ],
       'suggested_action': null,
       'memory_proposal': null,
-      'provider_badge': 'MindCheck Companion • CBT Engine Việt hóa',
+      'provider_badge': 'MindCheck • Trợ lý Đa năng (Dự phòng)',
     };
   }
 

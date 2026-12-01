@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mindcheck_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mindcheck_campus}
+      POSTGRES_USER: ${POSTGRES_USER:-mindcheck}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-MindCheckPg2026!}
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./infra/postgres/01_init_schemas.sql:/docker-entrypoint-initdb.d/01_init_schemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mindcheck} -d ${POSTGRES_DB:-mindcheck_campus}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mindcheck_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mindcheck}:${POSTGRES_PASSWORD:-MindCheckPg2026!}@postgres:5432/${POSTGRES_DB:-mindcheck_campus}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      MINDCHECK_ENV: ${MINDCHECK_ENV:-production}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/scripts:/app/scripts
+
+volumes:
+  pg_data:

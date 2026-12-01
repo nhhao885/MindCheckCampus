@@ -124,13 +124,13 @@ class _VoluntaryScreeningHubScreenState
       padding: const EdgeInsets.all(16),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
+          constraints: const BoxConstraints(maxWidth: double.infinity),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!_inConsentScreen && !_inQuestionnaireScreen) ...[
                 const Text(
-                  'Thư viện công cụ sàng lọc tâm lý chuẩn hóa (S15)',
+                  'Thư viện công cụ sàng lọc tâm lý chuẩn hóa',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -236,7 +236,7 @@ class _VoluntaryScreeningHubScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Xác nhận đồng ý thực hiện ${_selectedTool!.name} (S16)',
+                          'Xác nhận đồng ý thực hiện ${_selectedTool!.name}',
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
@@ -649,7 +649,7 @@ class _VoluntaryScreeningHubScreenState
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Text(
-                                  'Kết quả tự sàng lọc (${res.toolId}) — S18',
+                                  'Kết quả tự sàng lọc (${res.toolId})',
                                   style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w800,
@@ -909,7 +909,7 @@ class _VoluntaryScreeningHubScreenState
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   const Text(
-                    'Lịch sử các lần sàng lọc đã lưu (S19)',
+                    'Lịch sử các lần sàng lọc đã lưu',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../core/widgets/ux_components.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
@@ -188,8 +189,18 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 800),
         child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16),
           children: [
+          const BreathingCircleGuide(),
+          if (appState.moodEntries.isNotEmpty) ...[
+            MoodTrendLineChart(
+              points: appState.moodEntries
+                  .map((e) => MoodTrendPoint(date: e.recordedAt, level: e.moodLevel))
+                  .toList(),
+            ),
+            const SizedBox(height: 14),
+          ],
             // Header nhịp sống & Streak
             Container(
               padding: const EdgeInsets.all(18),
@@ -337,7 +348,7 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
             const SizedBox(height: 16),
 
             const Text(
-              'Hoạt động đồng hành & Bài tập tự hỗ trợ CBT (S11–S12)',
+              'Hoạt động đồng hành & Bài tập tự hỗ trợ CBT',
               style: TextStyle(
                 fontSize: 17.5,
                 fontWeight: FontWeight.w800,
@@ -498,7 +509,7 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
             ],
             const SizedBox(height: 8),
 
-            // Nhật ký cảm xúc & Tổng kết tuần (T13)
+            // Nhật ký cảm xúc & Tổng kết tuần
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(20),
@@ -541,7 +552,7 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'Chưa đủ dữ liệu tổng kết tuần (hiện có ${appState.moodEntries.length}/3 lần check-in). Hãy duy trì check-in tối thiểu 3 lần để mở khóa biểu đồ mức cân bằng tuần (T13).',
+                                  'Chưa đủ dữ liệu tổng kết tuần (hiện có ${appState.moodEntries.length}/3 lần check-in). Hãy duy trì check-in tối thiểu 3 lần để mở khóa biểu đồ mức cân bằng tuần.',
                                   style: const TextStyle(
                                     fontSize: 13,
                                     color: Color(0xFF92400E),
@@ -831,6 +842,7 @@ class _BreathingExerciseModalState extends State<_BreathingExerciseModal> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -969,6 +981,7 @@ class _GroundingFiveStepModalState extends State<_GroundingFiveStepModal> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 22,
       ),
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1072,6 +1085,7 @@ class _CbtThreeStepFormModalState extends State<_CbtThreeStepFormModal> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

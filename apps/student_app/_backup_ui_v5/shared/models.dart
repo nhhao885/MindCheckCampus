@@ -1,0 +1,1 @@
+export 'package:shared_models/models.dart';

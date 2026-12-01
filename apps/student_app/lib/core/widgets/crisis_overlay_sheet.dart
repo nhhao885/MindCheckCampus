@@ -295,7 +295,7 @@ class _CrisisSupportOverlaySheetState extends State<CrisisSupportOverlaySheet> {
                     child: OutlinedButton.icon(
                       onPressed: widget.onOpenFullSafetyScreen,
                       icon: const Icon(Icons.shield_outlined, size: 17),
-                      label: const Text('Danh bạ S21'),
+                      label: const Text('Danh bạ khẩn cấp'),
                     ),
                   ),
                   const SizedBox(width: 10),

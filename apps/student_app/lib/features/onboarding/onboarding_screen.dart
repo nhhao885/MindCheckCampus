@@ -29,6 +29,7 @@ void showCompanionPersonalizationModal(BuildContext context, WidgetRef ref) {
               ],
             ),
             content: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -318,6 +319,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
           ),
           body: Center(
             child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.all(isCompact ? 16 : 24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),

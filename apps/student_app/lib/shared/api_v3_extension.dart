@@ -163,4 +163,91 @@ extension MindCheckApiV3 on MindCheckApiService {
     } catch (_) {}
     return null;
   }
+
+  Future<List<ChatSessionModel>?> fetchStudentChatSessions({
+    required String subjectId,
+    String? authToken,
+    required BackendEnvironment env,
+    required String customContaboUrl,
+  }) async {
+    if (env == BackendEnvironment.offlineSimulated) return null;
+    _syncBaseUrl(env, customContaboUrl);
+    try {
+      final resp = await _dio.get(
+        '/chats',
+        options: Options(
+          headers: _buildUserHeaders(authToken: authToken, subjectId: subjectId),
+        ),
+      );
+      if (resp.statusCode == 200 && resp.data is Map) {
+        final items = (resp.data as Map)['items'] as List<dynamic>? ?? const [];
+        return items
+            .whereType()
+            .map((e) => ChatSessionModel.fromJson(ApiJsonMap.from(e)))
+            .toList();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<List<ChatMessageModel>?> fetchStudentChatMessages({
+    required String chatId,
+    required String subjectId,
+    String? authToken,
+    required BackendEnvironment env,
+    required String customContaboUrl,
+  }) async {
+    if (env == BackendEnvironment.offlineSimulated) return null;
+    _syncBaseUrl(env, customContaboUrl);
+    try {
+      final resp = await _dio.get(
+        '/chats/$chatId/messages',
+        options: Options(
+          headers: _buildUserHeaders(authToken: authToken, subjectId: subjectId),
+        ),
+      );
+      if (resp.statusCode == 200 && resp.data is Map) {
+        final items = (resp.data as Map)['items'] as List<dynamic>? ?? const [];
+        final result = <ChatMessageModel>[];
+        for (final raw in items.whereType()) {
+          final m = ApiJsonMap.from(raw);
+          final created = DateTime.tryParse(m['created_at']?.toString() ?? '') ??
+              DateTime.now();
+          final msgId = m['message_id']?.toString() ?? '';
+          final userText = m['user_text']?.toString() ?? '';
+          final aiReply = m['assistant_reply']?.toString() ?? '';
+          final qrRaw = m['quick_replies'] as List<dynamic>? ?? const [];
+          if (userText.isNotEmpty) {
+            result.add(
+              ChatMessageModel(
+                messageId: '${msgId}_u',
+                sessionId: chatId,
+                role: 'user',
+                text: userText,
+                state: 'delivered',
+                createdAt: created,
+              ),
+            );
+          }
+          if (aiReply.isNotEmpty) {
+            result.add(
+              ChatMessageModel(
+                messageId: '${msgId}_a',
+                sessionId: chatId,
+                role: 'assistant',
+                text: aiReply,
+                state: 'delivered',
+                quickReplies: qrRaw.map((e) => e.toString()).toList(),
+                suggestedAction: m['suggested_action']?.toString(),
+                providerBadge: m['provider_badge']?.toString() ?? 'MindCheck • Đồng hành',
+                createdAt: created.add(const Duration(seconds: 2)),
+              ),
+            );
+          }
+        }
+        return result;
+      }
+    } catch (_) {}
+    return null;
+  }
 }

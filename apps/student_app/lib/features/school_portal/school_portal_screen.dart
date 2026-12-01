@@ -96,7 +96,7 @@ class _SchoolPortalShellState extends ConsumerState<SchoolPortalShell> {
         _PortalNavItem(
           icon: Icons.emergency_outlined,
           selectedIcon: Icons.emergency_rounded,
-          label: 'Crisis Queue',
+          label: 'Cảnh báo khẩn',
           badgeCount: openCrisis,
         ),
         _PortalNavItem(
@@ -116,17 +116,17 @@ class _SchoolPortalShellState extends ConsumerState<SchoolPortalShell> {
       _PortalNavItem(
         icon: Icons.manage_accounts_outlined,
         selectedIcon: Icons.manage_accounts_rounded,
-        label: 'Tài khoản & RBAC',
+        label: 'Tài khoản',
       ),
       _PortalNavItem(
         icon: Icons.tune_outlined,
         selectedIcon: Icons.tune_rounded,
-        label: 'Policy & Hotline',
+        label: 'Chính sách',
       ),
       _PortalNavItem(
         icon: Icons.receipt_long_outlined,
         selectedIcon: Icons.receipt_long_rounded,
-        label: 'Audit Log',
+        label: 'Nhật ký',
       ),
     ];
   }
@@ -260,9 +260,10 @@ class _SchoolPortalShellState extends ConsumerState<SchoolPortalShell> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1320),
                     child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: EdgeInsets.all(isCompact ? 12 : 20),
                       children: [
-                        if (appState.isStaffDemoSwitchEnabled && !kProductionMode)
+                        if (false)
                           _buildDevRoleSwitcherBar(role),
                         if (role.isStudentAffairs)
                           QlsvDashboardView(

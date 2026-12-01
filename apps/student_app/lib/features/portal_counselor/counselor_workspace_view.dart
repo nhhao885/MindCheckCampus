@@ -215,7 +215,7 @@ class _CounselorWorkspaceViewState
                   child: PortalKpiCard(
                     title: 'Cảnh báo chờ tiếp nhận',
                     value: '$openCrisisCount',
-                    subtitle: 'Tổng ${visibleAlerts.length} ca trong Crisis Queue',
+                    subtitle: 'Tổng ${visibleAlerts.length} ca cảnh báo cần theo dõi',
                     icon: Icons.emergency_rounded,
                     accentColor: AppColors.riskHigh,
                   ),
@@ -235,7 +235,7 @@ class _CounselorWorkspaceViewState
                   child: PortalKpiCard(
                     title: 'Đã xác nhận lịch',
                     value: '$confirmedBookings',
-                    subtitle: 'Đã đồng bộ về màn hình S24',
+                    subtitle: 'Đã thông báo đến sinh viên',
                     icon: Icons.event_available_rounded,
                     accentColor: AppColors.riskLow,
                   ),
@@ -291,7 +291,7 @@ class _CounselorWorkspaceViewState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Hàng đợi Cảnh báo Rủi ro cao (Crisis Queue — 6B, 7C)',
+                      'Hàng đợi Cảnh báo Cần Hỗ trợ Ưu tiên',
                       style: TextStyle(
                         fontSize: 17.5,
                         fontWeight: FontWeight.w800,
@@ -524,7 +524,7 @@ class _CounselorWorkspaceViewState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Quản lý Lịch hẹn Tư vấn 1-1 — $staffName (D05–D06)',
+                      'Quản lý Lịch hẹn Tư vấn 1-1 — $staffName',
                       style: const TextStyle(
                         fontSize: 17.5,
                         fontWeight: FontWeight.w800,
@@ -533,7 +533,7 @@ class _CounselorWorkspaceViewState
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Chỉ hiển thị trường Whitelist do sinh viên đồng ý chia sẻ (F37). Không hiển thị chat AI hay điểm sàng lọc.',
+                      'Chỉ hiển thị thông tin liên hệ và khung giờ sinh viên chủ động chia sẻ khi đặt lịch.',
                       style: TextStyle(
                         fontSize: 12.8,
                         color: AppColors.portalMutedText,
@@ -579,16 +579,7 @@ class _CounselorWorkspaceViewState
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                FilterChip(
-                  selected: showCross,
-                  label: const Text(
-                    'Test chặn chéo T25',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  onSelected: (v) =>
-                      setState(() => _showCrossCounselorTest = v),
-                ),
+                
               ],
             ),
             const Divider(height: 22),
@@ -691,7 +682,7 @@ class _CounselorWorkspaceViewState
                       ),
                       const SizedBox(height: 6),
                       Text('• Khung giờ: ${b.slotTime} (${b.consultationMode})'),
-                      Text('• Liên hệ (Whitelist F37): ${b.contactInfo}'),
+                      Text('• Thông tin liên hệ: ${b.contactInfo}'),
                       Text(
                         '• Ghi chú sinh viên: ${b.studentNote.isEmpty ? "Không có" : b.studentNote}',
                       ),
@@ -740,7 +731,7 @@ class _CounselorWorkspaceViewState
                         controller: replyCtrl,
                         decoration: const InputDecoration(
                           labelText:
-                              'Ghi chú phiên tư vấn / phản hồi gửi về màn hình S24',
+                              'Ghi chú phản hồi gửi tới sinh viên',
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -761,13 +752,13 @@ class _CounselorWorkspaceViewState
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
-                                    'Đã xác nhận lịch hẹn & đồng bộ sang S24!',
+                                    'Đã xác nhận lịch hẹn và gửi thông báo tới sinh viên!',
                                   ),
                                 ),
                               );
                             },
                             icon: const Icon(Icons.check_circle_outline, size: 17),
-                            label: const Text('Xác nhận (confirmed)'),
+                            label: const Text('Xác nhận lịch'),
                           ),
                           FilledButton.tonalIcon(
                             onPressed: () => ref
@@ -779,7 +770,7 @@ class _CounselorWorkspaceViewState
                                   counselorNote: replyCtrl.text.trim(),
                                 ),
                             icon: const Icon(Icons.done_all_rounded, size: 17),
-                            label: const Text('Hoàn tất (completed)'),
+                            label: const Text('Đánh dấu hoàn tất'),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => ref
@@ -842,7 +833,7 @@ class _CounselorWorkspaceViewState
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Các khung giờ bật sẽ xuất hiện trực tiếp trên màn hình Đặt lịch (S23) của sinh viên.',
+                      'Các khung giờ đang bật sẽ hiển thị cho sinh viên chọn khi đặt lịch.',
                       style: TextStyle(
                         fontSize: 12.8,
                         color: AppColors.portalMutedText,

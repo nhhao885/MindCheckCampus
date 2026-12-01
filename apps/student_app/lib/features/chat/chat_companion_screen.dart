@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../core/widgets/ux_components.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,6 +83,7 @@ class _StudentHomeAndChatScreenState
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 320),
                       child: ListView.builder(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                         shrinkWrap: true,
                         itemCount: state.chatSessions.length,
                         itemBuilder: (ctx, idx) {
@@ -259,6 +261,20 @@ class _StudentHomeAndChatScreenState
     );
   }
 
+  String _cleanTopicLabel(String rawBadge, String nickname) {
+    final cleaned = rawBadge
+        .replaceAll(RegExp(r'\s*\(Dự phòng\)'), '')
+        .replaceAll(RegExp(r'\s*•\s*Gemini\s*\([^)]*\)'), '')
+        .replaceAll(RegExp(r'^MindCheck\s*•\s*'), '')
+        .trim();
+    if (cleaned.isEmpty ||
+        cleaned.contains('Contabo') ||
+        cleaned.contains('CBT Engine')) {
+      return '$nickname • Trợ lý đồng hành';
+    }
+    return '$nickname • $cleaned';
+  }
+
   String _formatTime(DateTime dt) {
     final hh = dt.hour.toString().padLeft(2, '0');
     final mm = dt.minute.toString().padLeft(2, '0');
@@ -391,7 +407,7 @@ class _StudentHomeAndChatScreenState
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      'Đồng hành CBT • Xưng "${appState.companionPref.aiPronoun}" - gọi "${appState.companionPref.userPronoun}"',
+                                      '${appState.chatMode == "study" ? "Chế độ Học tập & Kỹ năng" : (appState.chatMode == "cbt" ? "Chế độ Tâm sự & CBT" : (appState.chatMode == "casual" ? "Chế độ Đời sống & Tán gẫu" : "Trợ lý AI đa năng • Tự nhận diện chủ đề"))} • Xưng "${appState.companionPref.aiPronoun}" - gọi "${appState.companionPref.userPronoun}"',
                                       style: const TextStyle(
                                         fontSize: 11,
                                         color: AppColors.portalMutedText,
@@ -441,6 +457,53 @@ class _StudentHomeAndChatScreenState
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: [
+                                ChoiceChip(
+                                  visualDensity: VisualDensity.compact,
+                                  avatar: const Icon(Icons.auto_awesome_rounded, size: 14),
+                                  label: const Text('Đa năng', style: TextStyle(fontSize: 11.5)),
+                                  selected: appState.chatMode == 'auto',
+                                  onSelected: (_) => ref
+                                      .read(mindCheckProvider.notifier)
+                                      .setChatMode('auto'),
+                                ),
+                                const SizedBox(width: 6),
+                                ChoiceChip(
+                                  visualDensity: VisualDensity.compact,
+                                  avatar: const Icon(Icons.school_outlined, size: 14),
+                                  label: const Text('Học tập', style: TextStyle(fontSize: 11.5)),
+                                  selected: appState.chatMode == 'study',
+                                  onSelected: (_) => ref
+                                      .read(mindCheckProvider.notifier)
+                                      .setChatMode('study'),
+                                ),
+                                const SizedBox(width: 6),
+                                ChoiceChip(
+                                  visualDensity: VisualDensity.compact,
+                                  avatar: const Icon(Icons.favorite_border_rounded, size: 14),
+                                  label: const Text('Tâm sự CBT', style: TextStyle(fontSize: 11.5)),
+                                  selected: appState.chatMode == 'cbt',
+                                  onSelected: (_) => ref
+                                      .read(mindCheckProvider.notifier)
+                                      .setChatMode('cbt'),
+                                ),
+                                const SizedBox(width: 6),
+                                ChoiceChip(
+                                  visualDensity: VisualDensity.compact,
+                                  avatar: const Icon(Icons.coffee_outlined, size: 14),
+                                  label: const Text('Đời sống', style: TextStyle(fontSize: 11.5)),
+                                  selected: appState.chatMode == 'casual',
+                                  onSelected: (_) => ref
+                                      .read(mindCheckProvider.notifier)
+                                      .setChatMode('casual'),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
                                 ActionChip(
                                   visualDensity: VisualDensity.compact,
                                   avatar: const Icon(
@@ -484,26 +547,7 @@ class _StudentHomeAndChatScreenState
                                   ),
                                   onPressed: () => widget.onNavigateTab(4),
                                 ),
-                                const SizedBox(width: 6),
-                                FilterChip(
-                                  visualDensity: VisualDensity.compact,
-                                  selected: appState.simulateOfflineMode,
-                                  avatar: Icon(
-                                    appState.simulateOfflineMode
-                                        ? Icons.wifi_off_rounded
-                                        : Icons.wifi_rounded,
-                                    size: 14,
-                                  ),
-                                  label: Text(
-                                    appState.simulateOfflineMode
-                                        ? 'Offline'
-                                        : 'Online',
-                                    style: const TextStyle(fontSize: 11.5),
-                                  ),
-                                  onSelected: (v) => ref
-                                      .read(mindCheckProvider.notifier)
-                                      .toggleOfflineSimulation(v),
-                                ),
+                                
                               ],
                             ),
                           ),
@@ -550,6 +594,7 @@ class _StudentHomeAndChatScreenState
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 780),
                         child: ListView.builder(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                           controller: _scrollCtrl,
                           padding: EdgeInsets.symmetric(
                             horizontal: isCompactWidth ? 12 : 16,
@@ -688,7 +733,7 @@ class _StudentHomeAndChatScreenState
                                   maxLines: 3,
                                   decoration: InputDecoration(
                                     hintText:
-                                        'Chia sẻ cùng ${appState.companionPref.nickname}...',
+                                        'Hỏi bất cứ điều gì hoặc tâm sự cùng ${appState.companionPref.nickname}...',
                                     filled: true,
                                     fillColor: AppColors.healingCanvas,
                                     contentPadding: const EdgeInsets.symmetric(
@@ -826,14 +871,17 @@ class _StudentHomeAndChatScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            msg.text,
-            style: TextStyle(
+          isUser
+              ? Text(msg.text, style: TextStyle(
               color: isUser ? Colors.white : AppColors.slateText,
               fontSize: 14.6,
               height: 1.48,
-            ),
-          ),
+            ))
+              : RichChatText(text: msg.text, baseStyle: TextStyle(
+              color: isUser ? Colors.white : AppColors.slateText,
+              fontSize: 14.6,
+              height: 1.48,
+            )),
           const SizedBox(height: 6),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -842,8 +890,8 @@ class _StudentHomeAndChatScreenState
                 Flexible(
                   child: Text(
                     isSafety
-                        ? '🛡️ Cơ chế an toàn 2 lớp • Safety Guardrail'
-                        : '🌿 ${appState.companionPref.nickname} • CBT',
+                        ? '🛡️ Hỗ trợ An toàn Khẩn cấp'
+                        : '✨ ${_cleanTopicLabel(msg.providerBadge, appState.companionPref.nickname)}',
                     style: const TextStyle(
                       fontSize: 10.5,
                       color: AppColors.portalMutedText,
@@ -1095,6 +1143,7 @@ class _StudentHomeAndChatScreenState
       color: Colors.white,
       padding: const EdgeInsets.all(18),
       child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
           Container(
             padding: const EdgeInsets.all(16),
@@ -1312,6 +1361,7 @@ class _CrisisSupportOverlaySheetState
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
         child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

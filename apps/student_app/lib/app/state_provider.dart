@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../shared/api_service.dart';
@@ -58,6 +59,8 @@ class MindCheckAppState {
   final ActorRole? authenticatedStaffRole;
   final bool isStaffDemoSwitchEnabled;
   final EmergencyShareMode emergencyShareMode;
+  final String chatMode;
+  final ThemeMode themeMode;
   final String emergencyContactInfo;
   final List<CrisisAlertModel> crisisAlerts;
 
@@ -103,8 +106,10 @@ class MindCheckAppState {
     this.safetyHotlines = const [],
     this.authenticatedStaffId,
     this.authenticatedStaffRole,
-    this.isStaffDemoSwitchEnabled = !kProductionMode,
+    this.isStaffDemoSwitchEnabled = false,
     this.emergencyShareMode = EmergencyShareMode.anonymousCode,
+    this.chatMode = 'auto',
+    this.themeMode = ThemeMode.light,
     this.emergencyContactInfo = '',
     this.crisisAlerts = const [],
   });
@@ -158,6 +163,8 @@ class MindCheckAppState {
     bool clearStaffSession = false,
     bool? isStaffDemoSwitchEnabled,
     EmergencyShareMode? emergencyShareMode,
+    String? chatMode,
+    ThemeMode? themeMode,
     String? emergencyContactInfo,
     List<CrisisAlertModel>? crisisAlerts,
   }) {
@@ -210,6 +217,8 @@ class MindCheckAppState {
           : (authenticatedStaffRole ?? this.authenticatedStaffRole),
       isStaffDemoSwitchEnabled: isStaffDemoSwitchEnabled ?? this.isStaffDemoSwitchEnabled,
       emergencyShareMode: emergencyShareMode ?? this.emergencyShareMode,
+      chatMode: chatMode ?? this.chatMode,
+      themeMode: themeMode ?? this.themeMode,
       emergencyContactInfo: emergencyContactInfo ?? this.emergencyContactInfo,
       crisisAlerts: crisisAlerts ?? this.crisisAlerts,
     );
@@ -266,7 +275,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
           sessionId: defaultSessionId,
           role: 'assistant',
           text:
-              'Chào bạn! Dạo này việc học có khiến bạn thấy mệt mỏi hay áp lực không?',
+              'Chào bạn! Mình là MindCheck — bạn có thể hỏi mình bất cứ chủ đề nào (học tập, lập trình, đời sống, giải trí) hoặc chia sẻ tâm sự hằng ngày nhé!',
           quickReplies: const [
             'Dạ khá mệt, gần đây em ngủ không ngon giấc ạ.',
             'Mình đang lo thi cuối kỳ',
@@ -482,10 +491,17 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
       ],
       staffDirectory: const [
         StaffAccountModel(
-          staffId: 'ctsv_01',
+          staffId: 'qlsv_01',
           role: 'ctsv',
-          displayName: 'Chuyên viên Phòng CTSV',
-          unitName: 'Phòng Công tác Sinh viên',
+          displayName: 'ThS. Phạm Minh Tuấn',
+          unitName: 'Phòng Quản lý Sinh viên',
+          isActive: true,
+        ),
+        StaffAccountModel(
+          staffId: 'qlsv_02',
+          role: 'ctsv',
+          displayName: 'CN. Lê Thị Hồng Ngọc',
+          unitName: 'Phòng Quản lý Sinh viên',
           isActive: true,
         ),
         StaffAccountModel(
@@ -768,7 +784,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
           sessionId: m.sessionId,
           role: 'assistant',
           text:
-              'Chào ${pref.userPronoun}! $aiCap là ${pref.nickname} — người bạn đồng hành số của ${pref.userPronoun}. Dạo này việc học hay cuộc sống có điều gì làm ${pref.userPronoun} thấy mệt mỏi hay áp lực không?',
+              'Chào ${pref.userPronoun}! $aiCap là ${pref.nickname}. ${pref.userPronoun.isEmpty ? "Bạn" : "${pref.userPronoun[0].toUpperCase()}${pref.userPronoun.substring(1)}"} có thể hỏi $aiCap bất cứ chủ đề nào (học tập, kỹ năng, giải trí, đời sống) hoặc chia sẻ tâm sự cùng $aiCap nhé!',
           quickReplies: m.quickReplies,
           createdAt: m.createdAt,
         );
@@ -980,22 +996,41 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
     );
     if (!mounted) return;
 
+    final serverSessions = await _api.fetchStudentChatSessions(
+      subjectId: subj,
+      authToken: tok,
+      env: env,
+      customContaboUrl: url,
+    );
+    final hydratedMessages = <ChatMessageModel>[];
+    if (serverSessions != null && serverSessions.isNotEmpty) {
+      for (final sess in serverSessions.take(5)) {
+        final msgs = await _api.fetchStudentChatMessages(
+          chatId: sess.sessionId,
+          subjectId: subj,
+          authToken: tok,
+          env: env,
+          customContaboUrl: url,
+        );
+        if (msgs != null) hydratedMessages.addAll(msgs);
+      }
+    }
+    if (!mounted) return;
+
+    final hasServerChats =
+        serverSessions != null && serverSessions.isNotEmpty && hydratedMessages.isNotEmpty;
     state = state.copyWith(
       companionPref: compPref ?? state.companionPref,
       notificationPref: notifPref ?? state.notificationPref,
-      memories: (serverMems != null && serverMems.isNotEmpty)
-          ? serverMems
-          : state.memories,
-      moodEntries: (serverMoods != null && serverMoods.isNotEmpty)
-          ? serverMoods
-          : state.moodEntries,
-      screeningHistory:
-          (serverScreenings != null && serverScreenings.isNotEmpty)
-              ? serverScreenings
-              : state.screeningHistory,
-      bookings: (serverBookings != null && serverBookings.isNotEmpty)
-          ? serverBookings
-          : state.bookings,
+      memories: serverMems ?? state.memories,
+      moodEntries: serverMoods ?? state.moodEntries,
+      screeningHistory: serverScreenings ?? state.screeningHistory,
+      bookings: serverBookings ?? state.bookings,
+      chatSessions: hasServerChats ? serverSessions : state.chatSessions,
+      activeChatSessionId: hasServerChats
+          ? serverSessions.first.sessionId
+          : state.activeChatSessionId,
+      messages: hasServerChats ? hydratedMessages : state.messages,
     );
     await _persistState();
   }
@@ -1021,7 +1056,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
           sessionId: m.sessionId,
           role: 'assistant',
           text:
-              'Chào ${pref.userPronoun}! $aiCap là ${pref.nickname} — người bạn đồng hành số của ${pref.userPronoun}. Dạo này việc học hay cuộc sống có điều gì làm ${pref.userPronoun} thấy mệt mỏi hay áp lực không?',
+              'Chào ${pref.userPronoun}! $aiCap là ${pref.nickname}. ${pref.userPronoun.isEmpty ? "Bạn" : "${pref.userPronoun[0].toUpperCase()}${pref.userPronoun.substring(1)}"} có thể hỏi $aiCap bất cứ chủ đề nào (học tập, kỹ năng, giải trí, đời sống) hoặc chia sẻ tâm sự cùng $aiCap nhé!',
           quickReplies: m.quickReplies,
           createdAt: m.createdAt,
         );
@@ -1156,7 +1191,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
       sessionId: newId,
       role: 'assistant',
       text:
-          'Chào ${state.companionPref.userPronoun}! ${state.companionPref.aiPronoun.toUpperCase()} (${state.companionPref.nickname}) sẵn sàng lắng nghe ${state.companionPref.userPronoun} ở cuộc trò chuyện mới này.',
+          'Chào ${state.companionPref.userPronoun}! ${state.companionPref.aiPronoun.isEmpty ? "Mình" : "${state.companionPref.aiPronoun[0].toUpperCase()}${state.companionPref.aiPronoun.substring(1)}"} (${state.companionPref.nickname}) sẵn sàng lắng nghe ${state.companionPref.userPronoun} ở cuộc trò chuyện mới này.',
       quickReplies: const [
         'Dạ khá mệt, gần đây em ngủ không ngon giấc ạ.',
         'Mình muốn thử bài tập CBT',
@@ -1176,6 +1211,14 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
       customContaboUrl: state.contaboBaseUrl,
       headers: _userHeaders(),
     );
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    state = state.copyWith(themeMode: mode);
+  }
+
+  void setChatMode(String mode) {
+    state = state.copyWith(chatMode: mode);
   }
 
   void switchChatSession(String sessionId) {
@@ -1275,6 +1318,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
         authToken: state.authToken,
         recentMessages: sessionHistory,
         geminiApiKey: state.geminiApiKey,
+        chatMode: state.chatMode,
       );
       if (!mounted) return;
 
@@ -2471,7 +2515,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
     String? activeCounselorId,
   }) async {
     final analyticsTok =
-        state.staffTokens['ctsv_01'] ?? state.staffTokens['admin_01'];
+        (state.authenticatedStaffId != null ? state.staffTokens[state.authenticatedStaffId!] : null) ?? state.staffTokens['qlsv_01'] ?? state.staffTokens['qlsv_02'] ?? state.staffTokens['ctsv_01'] ?? state.staffTokens['admin_01'];
     final overview = await _api.fetchAnalyticsOverview(
       faculty: faculty,
       academicYear: academicYear,

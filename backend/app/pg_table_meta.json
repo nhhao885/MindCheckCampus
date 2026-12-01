@@ -1,0 +1,116 @@
+{
+  "user_accounts": {
+    "schema": "identity_vault",
+    "pk": [
+      "user_id"
+    ]
+  },
+  "staff_accounts": {
+    "schema": "identity_vault",
+    "pk": [
+      "staff_id"
+    ]
+  },
+  "auth_sessions": {
+    "schema": "identity_vault",
+    "pk": [
+      "token_hash"
+    ]
+  },
+  "counseling_requests": {
+    "schema": "identity_vault",
+    "pk": [
+      "request_id"
+    ]
+  },
+  "counselor_slots": {
+    "schema": "identity_vault",
+    "pk": [
+      "slot_id"
+    ]
+  },
+  "guest_sessions": {
+    "schema": "anon_clinical",
+    "pk": [
+      "guest_id"
+    ]
+  },
+  "consents": {
+    "schema": "anon_clinical",
+    "pk": [
+      "consent_id"
+    ]
+  },
+  "chat_sessions": {
+    "schema": "anon_clinical",
+    "pk": [
+      "session_id"
+    ]
+  },
+  "chat_messages": {
+    "schema": "anon_clinical",
+    "pk": [
+      "message_id"
+    ]
+  },
+  "memory_proposals": {
+    "schema": "anon_clinical",
+    "pk": [
+      "proposal_id"
+    ]
+  },
+  "approved_memories": {
+    "schema": "anon_clinical",
+    "pk": [
+      "memory_id"
+    ]
+  },
+  "mood_entries": {
+    "schema": "anon_clinical",
+    "pk": [
+      "entry_id"
+    ]
+  },
+  "activity_progress": {
+    "schema": "anon_clinical",
+    "pk": [
+      "progress_id"
+    ]
+  },
+  "screening_sessions": {
+    "schema": "anon_clinical",
+    "pk": [
+      "session_id"
+    ]
+  },
+  "knowledge_articles": {
+    "schema": "identity_vault",
+    "pk": [
+      "id"
+    ]
+  },
+  "safety_hotlines": {
+    "schema": "identity_vault",
+    "pk": [
+      "hotline_id"
+    ]
+  },
+  "audit_events": {
+    "schema": "identity_vault",
+    "pk": [
+      "event_id"
+    ]
+  },
+  "emergency_preferences": {
+    "schema": "anon_clinical",
+    "pk": [
+      "subject_id"
+    ]
+  },
+  "crisis_alerts": {
+    "schema": "identity_vault",
+    "pk": [
+      "alert_id"
+    ]
+  }
+}

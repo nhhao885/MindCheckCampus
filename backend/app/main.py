@@ -6,6 +6,25 @@ import os
 import re
 import secrets
 import sqlite3
+
+try:
+    from .db_postgres import (
+        PG_INTEGRITY_ERROR,
+        get_all_schema_qualified_tables,
+        get_pg_db,
+        init_postgres_schemas,
+        is_postgres_enabled,
+    )
+except ImportError:
+    from db_postgres import (
+        PG_INTEGRITY_ERROR,
+        get_all_schema_qualified_tables,
+        get_pg_db,
+        init_postgres_schemas,
+        is_postgres_enabled,
+    )
+
+DB_INTEGRITY_ERROR = (sqlite3.IntegrityError, PG_INTEGRITY_ERROR)
 import time
 import unicodedata
 import uuid
@@ -96,7 +115,22 @@ def get_gemini_model_candidates() -> List[str]:
 
 
 def get_db_path() -> str:
-    return os.getenv("MINDCHECK_DB_PATH", _DEFAULT_DB_PATH)
+    raw = (os.getenv("MINDCHECK_DB_PATH", "") or "").strip()
+    if not raw:
+        target = _DEFAULT_DB_PATH
+    elif os.name == "nt" and raw.startswith("/") and not raw.startswith("//"):
+        logger.warning(
+            "MINDCHECK_DB_PATH='%s' là đường dẫn Linux trên Windows; tự động dùng DB cục bộ mặc định.",
+            raw,
+        )
+        target = _DEFAULT_DB_PATH
+    else:
+        target = raw
+    if target != ":memory:":
+        parent = os.path.dirname(os.path.abspath(target))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+    return target
 
 
 def is_seed_demo_enabled() -> bool:
@@ -255,6 +289,10 @@ def is_valid_contact_info(contact: str) -> bool:
 
 @contextmanager
 def get_db():
+    if is_postgres_enabled():
+        with get_pg_db() as pg_conn:
+            yield pg_conn
+        return
     conn = sqlite3.connect(get_db_path(), check_same_thread=False, timeout=10.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL;")
@@ -320,6 +358,9 @@ def _upsert_staff_from_env(cur: sqlite3.Cursor, ts: str):
 
 
 def init_db():
+    if is_postgres_enabled():
+        init_postgres_schemas()
+        return
     with get_db() as conn:
         cur = conn.cursor()
 
@@ -1426,6 +1467,7 @@ class ChatMessageInput(BaseModel):
     ai_pronoun: str = "mình"
     ai_nickname: str = "MindCheck"
     ai_tone: str = "ấm áp, gần gũi"
+    chat_mode: str = "auto"
     approved_memories: List[str] = Field(default_factory=list)
     conversation_history: List[ChatTurnItem] = Field(default_factory=list)
 
@@ -4363,7 +4405,6 @@ def create_counseling_request(
             conn,
             payload.consent_id or "",
             expected_purpose="counseling_share",
-    "crisis_escalation",
             expected_subject_id=expected_subj,
         )
 
@@ -5548,12 +5589,20 @@ def health_check():
 
 
 # ============================================================================
-# V3 MODULAR EXTENSIONS (UNIFIED LOGIN + CRISIS ESCALATION 7C)
+# V3 EXTENSIONS HOOK (UNIFIED LOGIN, CRISIS 7C & MULTI-TOPIC AI ENGINE)
 # ============================================================================
 try:
     from .v3_extensions import register_v3_extensions
+    from .v3_chat_engine import (
+        call_gemini_multitopic_engine as _v3_call_gemini_multitopic_engine,
+        detect_high_risk_v3 as _v3_detect_high_risk,
+    )
 except ImportError:
     from v3_extensions import register_v3_extensions
+    from v3_chat_engine import (
+        call_gemini_multitopic_engine as _v3_call_gemini_multitopic_engine,
+        detect_high_risk_v3 as _v3_detect_high_risk,
+    )
 
 register_v3_extensions(
     app,
@@ -5572,3 +5621,21 @@ register_v3_extensions(
         "ApiError": ApiError,
     },
 )
+
+
+def _detect_high_risk_message(text: str):
+    return _v3_detect_high_risk(text)
+
+
+def _v3_post_gemini(url, body, headers=None):
+    return _post_gemini_api(url, body, headers)
+
+
+async def call_gemini_cbt_engine(payload: ChatMessageInput, api_key: str):
+    return await _v3_call_gemini_multitopic_engine(
+        payload,
+        api_key,
+        post_gemini_fn=_v3_post_gemini,
+        get_model_candidates_fn=get_gemini_model_candidates,
+        enforce_non_diagnostic_fn=_enforce_non_diagnostic_guardrail,
+    )

@@ -53,6 +53,7 @@ class _AdminGovernanceViewState extends ConsumerState<AdminGovernanceView> {
                 : 'Cập nhật Tài khoản (${existing.staffId})',
           ),
           content: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -157,6 +158,7 @@ class _AdminGovernanceViewState extends ConsumerState<AdminGovernanceView> {
       builder: (ctx) => AlertDialog(
         title: const Text('Thêm Đường dây nóng Hỗ trợ An toàn (S21)'),
         content: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -242,7 +244,7 @@ class _AdminGovernanceViewState extends ConsumerState<AdminGovernanceView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Ma trận Phân quyền 4 Actor & Ranh giới Dữ liệu (RBAC — R4, R5)',
+                  'Phân quyền Vai trò & Bảo vệ Dữ liệu Hệ thống',
                   style: TextStyle(
                     fontSize: 17.5,
                     fontWeight: FontWeight.w800,
@@ -251,7 +253,7 @@ class _AdminGovernanceViewState extends ConsumerState<AdminGovernanceView> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Tách biệt tuyệt đối giữa vùng Identity_Vault và dữ liệu lâm sàng ẩn danh Anon_Clinical.',
+                  'Tách biệt ranh giới dữ liệu định danh và dữ liệu chăm sóc tinh thần của sinh viên.',
                   style: TextStyle(
                     fontSize: 12.8,
                     color: AppColors.portalMutedText,
@@ -274,15 +276,15 @@ class _AdminGovernanceViewState extends ConsumerState<AdminGovernanceView> {
                       DataRow(cells: [
                         DataCell(Text('Sinh viên',
                             style: TextStyle(fontWeight: FontWeight.w700))),
-                        DataCell(Text('✅ Toàn quyền sở hữu & xóa (F06)')),
-                        DataCell(Text('✅ Tự nguyện đặt lịch & chọn 7C')),
+                        DataCell(Text('✅ Toàn quyền sở hữu & xóa')),
+                        DataCell(Text('✅ Tự nguyện đặt lịch')),
                         DataCell(Text('❌ Không truy cập')),
                         DataCell(Text('❌ Không truy cập')),
                       ]),
                       DataRow(cells: [
                         DataCell(Text('Phòng QLSV',
                             style: TextStyle(fontWeight: FontWeight.w700))),
-                        DataCell(Text('🚫 CẤM TUYỆT ĐỐI (T23)')),
+                        DataCell(Text('🚫 CẤM TUYỆT ĐỐI')),
                         DataCell(Text('🚫 CẤM XEM HỒ SƠ CA')),
                         DataCell(Text('✅ Xem khi n >= min_group_size')),
                         DataCell(Text('❌ Không truy cập')),
@@ -290,7 +292,7 @@ class _AdminGovernanceViewState extends ConsumerState<AdminGovernanceView> {
                       DataRow(cells: [
                         DataCell(Text('Chuyên viên tâm lý',
                             style: TextStyle(fontWeight: FontWeight.w700))),
-                        DataCell(Text('🚫 CẤM ĐỌC CHAT (F37)')),
+                        DataCell(Text('🚫 CẤM ĐỌC CHAT')),
                         DataCell(Text('✅ Crisis Queue & Ca được gán')),
                         DataCell(Text('❌ Không truy cập')),
                         DataCell(Text('❌ Không truy cập')),
@@ -298,7 +300,7 @@ class _AdminGovernanceViewState extends ConsumerState<AdminGovernanceView> {
                       DataRow(cells: [
                         DataCell(Text('Quản trị viên',
                             style: TextStyle(fontWeight: FontWeight.w700))),
-                        DataCell(Text('🚫 CẤM ĐỌC CHAT (T27)')),
+                        DataCell(Text('🚫 CẤM ĐỌC CHAT')),
                         DataCell(Text('❌ Không xem nội dung lâm sàng')),
                         DataCell(Text('✅ Cấu hình ngưỡng k-Anonymity')),
                         DataCell(Text('✅ Quản lý RBAC & Audit Logs')),
@@ -327,7 +329,7 @@ class _AdminGovernanceViewState extends ConsumerState<AdminGovernanceView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Quản lý Tài khoản Nhân sự Nhà trường (Identity_Vault)',
+                          'Quản lý Tài khoản Cán bộ & Chuyên viên',
                           style: TextStyle(
                             fontSize: 17.5,
                             fontWeight: FontWeight.w800,
@@ -426,7 +428,7 @@ class _AdminGovernanceViewState extends ConsumerState<AdminGovernanceView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Cấu hình Ngưỡng Bảo vệ Nhóm nhỏ k-Anonymity (min_group_size)',
+                  'Cấu hình Ngưỡng Ẩn danh Nhóm nhỏ',
                   style: TextStyle(
                     fontSize: 17.5,
                     fontWeight: FontWeight.w800,
@@ -498,7 +500,7 @@ class _AdminGovernanceViewState extends ConsumerState<AdminGovernanceView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Danh bạ Đường dây nóng Hỗ trợ An toàn (S21 — R3)',
+                          'Danh bạ Đường dây nóng Hỗ trợ Khẩn cấp',
                           style: TextStyle(
                             fontSize: 17.5,
                             fontWeight: FontWeight.w800,
@@ -610,7 +612,7 @@ class _AdminGovernanceViewState extends ConsumerState<AdminGovernanceView> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'Nhật ký Kiểm toán Bảo mật (Audit Logs — T27) • Tổng: $totalAudits (Hợp lệ: $allowedAudits | Chặn: $deniedAudits)',
+                  'Nhật ký Hoạt động & Bảo mật Hệ thống • Tổng: $totalAudits (Hợp lệ: $allowedAudits | Chặn: $deniedAudits)',
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,

@@ -99,8 +99,9 @@ class _SupportAndCounselingHubScreenState
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820),
+        constraints: const BoxConstraints(maxWidth: double.infinity),
         child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16),
           children: [
             // Banner Hỗ trợ Khẩn cấp S21
@@ -133,7 +134,7 @@ class _SupportAndCounselingHubScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Hỗ trợ An toàn & Đường dây nóng Khẩn cấp (S21)',
+                          'Hỗ trợ An toàn & Đường dây nóng Khẩn cấp',
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 15,
@@ -197,7 +198,7 @@ class _SupportAndCounselingHubScreenState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Đặt lịch hẹn với Chuyên gia Tư vấn Tâm lý của Trường (S23)',
+                      'Đặt lịch hẹn với Chuyên gia Tư vấn Tâm lý của Trường',
                       style: TextStyle(
                         fontSize: 17.5,
                         fontWeight: FontWeight.w800,
@@ -399,7 +400,7 @@ class _SupportAndCounselingHubScreenState
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                  'Vui lòng tích chọn đồng ý chia sẻ thông tin liên hệ trước khi gửi lịch hẹn (R2).',
+                                  'Vui lòng tích chọn đồng ý chia sẻ thông tin liên hệ trước khi gửi lịch hẹn.',
                                 ),
                               ),
                             );
@@ -458,7 +459,7 @@ class _SupportAndCounselingHubScreenState
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text(
-                  'Lịch hẹn tư vấn của bạn (S24)',
+                  'Lịch hẹn tư vấn của bạn',
                   style: TextStyle(
                     fontSize: 17.5,
                     fontWeight: FontWeight.w800,
@@ -761,12 +762,13 @@ class SafetySupportScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: AppColors.riskHigh,
         foregroundColor: Colors.white,
-        title: const Text('Hỗ trợ An toàn & Khẩn cấp (S21)'),
+        title: const Text('Hỗ trợ An toàn & Khẩn cấp', maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(16),
             children: [
               Card(

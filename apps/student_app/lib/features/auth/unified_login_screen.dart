@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_models/models.dart';
 import '../../app/state_provider.dart';
 import '../../app/theme.dart';
-import '../../core/providers/domain_providers.dart';
+import '../../shared/campus_catalog.dart';
 
 class UnifiedLoginScreen extends ConsumerStatefulWidget {
-  final VoidCallback onOpenContaboConfig;
+  final VoidCallback? onOpenContaboConfig;
   final VoidCallback onOpenSafetySupport;
 
   const UnifiedLoginScreen({
     super.key,
-    required this.onOpenContaboConfig,
+    this.onOpenContaboConfig,
     required this.onOpenSafetySupport,
   });
 
@@ -28,17 +27,8 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
   final _identifierCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _fullNameCtrl = TextEditingController();
-  String _selectedFaculty = 'CNTT';
+  String _selectedFaculty = CampusCatalog.faculties.first.code;
   String _selectedYear = 'Nam_2';
-
-  static const List<String> _faculties = [
-    'CNTT',
-    'KINH_TE',
-    'NGON_NGU',
-    'CO_KHI',
-  ];
-
-  static const List<String> _years = ['Nam_1', 'Nam_2', 'Nam_3', 'Nam_4'];
 
   @override
   void dispose() {
@@ -81,28 +71,21 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
     });
   }
 
-  Future<void> _quickDevLogin(String identifier, String password) async {
-    _identifierCtrl.text = identifier;
-    _passwordCtrl.text = password;
-    setState(() => _isSignupMode = false);
-    await _submit();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final auth = ref.watch(authSessionProvider);
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 920;
 
     return Scaffold(
-      backgroundColor: AppColors.healingCanvas,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Column(
           children: [
-            _buildTopBar(auth),
+            _buildTopBar(),
             Expanded(
               child: Center(
                 child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.lg,
                     vertical: AppSpacing.lg,
@@ -135,92 +118,55 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
     );
   }
 
-  Widget _buildTopBar(AuthSessionSlice auth) {
-    final envLabel = switch (auth.backendEnv) {
-      BackendEnvironment.contaboSingapore => 'Contabo Cloud',
-      BackendEnvironment.localFastApi => 'Local FastAPI',
-      BackendEnvironment.offlineSimulated => 'Offline',
-    };
-
+  Widget _buildTopBar() {
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                border: Border.all(color: AppColors.healingBorder),
+      child: Row(
+        children: [
+          const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.school_rounded,
+                color: AppColors.healingTeal,
+                size: 20,
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.circle,
-                    size: 8,
-                    color: auth.backendEnv == BackendEnvironment.offlineSimulated
-                        ? AppColors.riskMedium
-                        : AppColors.riskLow,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    envLabel,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.slateText,
-                    ),
-                  ),
-                ],
+              SizedBox(width: 6),
+              Text(
+                CampusCatalog.schoolShortName,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.slateText,
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
+            onPressed: widget.onOpenSafetySupport,
+            icon: const Icon(
+              Icons.emergency_rounded,
+              color: AppColors.riskHigh,
+              size: 17,
+            ),
+            label: const Text(
+              'Hỗ trợ khẩn cấp 115 / 111',
+              style: TextStyle(
+                color: AppColors.riskHigh,
+                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
               ),
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  onPressed: widget.onOpenSafetySupport,
-                  icon: const Icon(
-                    Icons.emergency_rounded,
-                    color: AppColors.riskHigh,
-                    size: 17,
-                  ),
-                  label: const Text(
-                    'Hỗ trợ khẩn cấp 115 / 111',
-                    style: TextStyle(
-                      color: AppColors.riskHigh,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Cấu hình Máy chủ & Gemini AI API',
-                  onPressed: widget.onOpenContaboConfig,
-                  icon: const Icon(
-                    Icons.cloud_done_outlined,
-                    color: AppColors.healingTeal,
-                    size: 20,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -229,8 +175,8 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
     return Column(
       children: [
         Container(
-          width: 56,
-          height: 56,
+          width: 58,
+          height: 58,
           decoration: BoxDecoration(
             color: AppColors.healingTeal,
             borderRadius: BorderRadius.circular(18),
@@ -238,21 +184,21 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
           child: const Icon(
             Icons.psychology_alt_rounded,
             color: Colors.white,
-            size: 32,
+            size: 34,
           ),
         ),
         const SizedBox(height: AppSpacing.md),
         const Text(
           'MindCheck Campus',
           style: TextStyle(
-            fontSize: 23,
+            fontSize: 24,
             fontWeight: FontWeight.w800,
             color: AppColors.slateText,
           ),
         ),
         const SizedBox(height: 4),
         const Text(
-          'Cổng đăng nhập thống nhất cho Sinh viên & Hệ thống hỗ trợ Nhà trường',
+          'Nền tảng đồng hành sức khỏe tinh thần sinh viên & hỗ trợ học đường',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: AppColors.portalMutedText),
         ),
@@ -290,7 +236,7 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
           ),
           SizedBox(height: AppSpacing.lg),
           Text(
-            'Không gian đồng hành sức khỏe tinh thần học đường an toàn & phân quyền chuẩn RBAC.',
+            'Không gian đồng hành sức khỏe tinh thần & học tập an toàn dành cho sinh viên và đội ngũ hỗ trợ nhà trường.',
             style: TextStyle(
               color: Colors.white,
               fontSize: 16,
@@ -301,23 +247,23 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
           SizedBox(height: AppSpacing.xl),
           _HeroFeatureRow(
             icon: Icons.favorite_outline_rounded,
-            title: 'Sinh viên (Mobile-first)',
+            title: 'Dành cho Sinh viên',
             subtitle:
-                'AI Companion định hướng CBT, nhật ký cảm xúc, sàng lọc tự nguyện & đặt lịch tư vấn.',
+                'Trợ lý AI đa chủ đề, nhật ký cảm xúc hằng ngày, sàng lọc tự nguyện & đặt lịch chuyên gia.',
           ),
           SizedBox(height: AppSpacing.md),
           _HeroFeatureRow(
             icon: Icons.support_agent_rounded,
-            title: 'Chuyên viên tư vấn tâm lý',
+            title: 'Phòng Tư vấn Tâm lý',
             subtitle:
-                'Tiếp nhận hàng đợi cảnh báo rủi ro cao (Crisis Queue) & quản lý phiên tư vấn.',
+                'Tiếp nhận hỗ trợ khẩn cấp kịp thời, quản lý lịch hẹn 1-1 và khung giờ trực chuyên môn.',
           ),
           SizedBox(height: AppSpacing.md),
           _HeroFeatureRow(
             icon: Icons.bar_chart_rounded,
-            title: 'Phòng QLSV & Quản trị viên',
+            title: 'Phòng Quản lý Sinh viên & Quản trị',
             subtitle:
-                'Thống kê xu hướng ẩn danh k-Anonymity, tách biệt tuyệt đối với dữ liệu cá nhân.',
+                'Báo cáo xu hướng ẩn danh toàn trường, tách biệt hoàn toàn khỏi dữ liệu cá nhân sinh viên.',
           ),
         ],
       ),
@@ -328,8 +274,8 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
+        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: AppColors.healingBorder),
         boxShadow: [
           BoxShadow(
@@ -367,7 +313,7 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
           Text(
             _isSignupMode
                 ? 'Tạo tài khoản Sinh viên mới'
-                : 'Đăng nhập hệ thống',
+                : 'Đăng nhập MindCheck Campus',
             style: const TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w800,
@@ -377,8 +323,8 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
           const SizedBox(height: 4),
           Text(
             _isSignupMode
-                ? 'Sau khi đăng ký, bạn sẽ thiết lập Bạn AI & mức bảo mật cảnh báo.'
-                : 'Hệ thống tự động nhận diện vai trò (Sinh viên, Phòng QLSV, Chuyên viên, Admin).',
+                ? 'Sử dụng email sinh viên ${CampusCatalog.studentEmailDomain} để đăng ký.'
+                : 'Đăng nhập bằng email sinh viên hoặc mã tài khoản cán bộ nhà trường.',
             style: const TextStyle(
               fontSize: 12.5,
               color: AppColors.portalMutedText,
@@ -392,10 +338,10 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
             decoration: InputDecoration(
               labelText: _isSignupMode
                   ? 'Email sinh viên'
-                  : 'Email sinh viên hoặc Mã nhân sự',
+                  : 'Email sinh viên hoặc Mã cán bộ',
               hintText: _isSignupMode
-                  ? 'vd: sv@student.ctuet.edu.vn'
-                  : 'vd: sv@student.ctuet.edu.vn hoặc counselor_01',
+                  ? 'vd: minhanh.cntt${CampusCatalog.studentEmailDomain}'
+                  : 'vd: minhanh.cntt${CampusCatalog.studentEmailDomain}',
               prefixIcon: const Icon(Icons.person_outline_rounded),
             ),
           ),
@@ -425,57 +371,48 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
             TextField(
               controller: _fullNameCtrl,
               decoration: const InputDecoration(
-                labelText: 'Tên hiển thị / Biệt danh (tùy chọn)',
+                labelText: 'Họ và tên (tùy chọn)',
                 prefixIcon: Icon(Icons.badge_outlined),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: InputDecorator(
-                    decoration: const InputDecoration(labelText: 'Khoa'),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        isDense: true,
-                        isExpanded: true,
-                        value: _selectedFaculty,
-                        items: _faculties
-                            .map((f) => DropdownMenuItem(
-                                  value: f,
-                                  child: Text(f),
-                                ))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setState(() => _selectedFaculty = v);
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: InputDecorator(
-                    decoration: const InputDecoration(labelText: 'Niên khóa'),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        isDense: true,
-                        isExpanded: true,
-                        value: _selectedYear,
-                        items: _years
-                            .map((y) => DropdownMenuItem(
-                                  value: y,
-                                  child: Text(y),
-                                ))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setState(() => _selectedYear = v);
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            DropdownButtonFormField<String>(
+              initialValue: _selectedFaculty,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Khoa trực thuộc',
+                prefixIcon: Icon(Icons.account_balance_outlined),
+              ),
+              items: CampusCatalog.faculties
+                  .map((f) => DropdownMenuItem(
+                        value: f.code,
+                        child: Text(
+                          '${f.name} (${f.code})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _selectedFaculty = v);
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedYear,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Niên khóa',
+                prefixIcon: Icon(Icons.calendar_today_outlined),
+              ),
+              items: CampusCatalog.academicYears
+                  .map((y) => DropdownMenuItem(
+                        value: y.code,
+                        child: Text(y.name),
+                      ))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _selectedYear = v);
+              },
             ),
           ],
           if (_errorMessage != null) ...[
@@ -514,63 +451,10 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
                         : Icons.lock_open_rounded,
                   ),
             label: Text(
-              _isSignupMode ? 'Đăng ký & Thiết lập ban đầu' : 'Đăng nhập',
+              _isSignupMode ? 'Đăng ký tài khoản' : 'Đăng nhập',
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
           ),
-          if (!kProductionMode) ...[
-            const SizedBox(height: AppSpacing.md),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text(
-                'Tài khoản thử nghiệm 4 Actor (Dev/Demo)',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.portalMutedText,
-                ),
-              ),
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ActionChip(
-                      avatar: const Icon(Icons.school_outlined, size: 16),
-                      label: const Text('Sinh viên'),
-                      onPressed: () => _quickDevLogin(
-                        'sv_demo@student.ctuet.edu.vn',
-                        'MindCheck@2026',
-                      ),
-                    ),
-                    ActionChip(
-                      avatar: const Icon(Icons.analytics_outlined, size: 16),
-                      label: const Text('Phòng QLSV'),
-                      onPressed: () =>
-                          _quickDevLogin('ctsv_01', 'MindCheck@2026'),
-                    ),
-                    ActionChip(
-                      avatar:
-                          const Icon(Icons.support_agent_outlined, size: 16),
-                      label: const Text('Chuyên viên'),
-                      onPressed: () =>
-                          _quickDevLogin('counselor_01', 'MindCheck@2026'),
-                    ),
-                    ActionChip(
-                      avatar: const Icon(
-                        Icons.admin_panel_settings_outlined,
-                        size: 16,
-                      ),
-                      label: const Text('Quản trị viên'),
-                      onPressed: () =>
-                          _quickDevLogin('admin_01', 'MindCheck@2026'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ],
         ],
       ),
     );
