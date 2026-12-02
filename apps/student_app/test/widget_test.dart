@@ -30,7 +30,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // T18: Màn hình UnifiedLoginScreen luôn mở được S21 (115 / 111) không cần đăng nhập
-      expect(find.textContaining('MindCheck Campus'), findsWidgets);
+      expect(find.textContaining('Rù Rì'), findsWidgets);
       expect(find.text('Hỗ trợ khẩn cấp 115 / 111'), findsOneWidget);
 
       await tester.tap(find.text('Hỗ trợ khẩn cấp 115 / 111'));
@@ -79,7 +79,7 @@ void main() {
 
       await tester.tap(find.text('Hoàn tất & Vào trò chuyện'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('MindCheck •'), findsWidgets);
+      expect(find.textContaining('Rù Rì •'), findsWidgets);
     },
   );
 

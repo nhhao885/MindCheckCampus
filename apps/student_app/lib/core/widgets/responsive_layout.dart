@@ -63,11 +63,11 @@ class MindCheckUiPolish {
     final cs = base.colorScheme;
 
     if (isPortal) {
-      final cardBg = isDark ? const Color(0xFF151F30) : Colors.white;
+      final cardBg = isDark ? const Color(0xFF111A2E) : Colors.white;
       final borderColor =
-          isDark ? const Color(0xFF283854) : const Color(0xFFD8E2EE);
+          isDark ? const Color(0xFF1F2D45) : const Color(0xFFE2E8F0);
       final canvasBg =
-          isDark ? const Color(0xFF0B111D) : const Color(0xFFF4F7FB);
+          isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC);
 
       return base.copyWith(
         scaffoldBackgroundColor: canvasBg,
@@ -76,7 +76,8 @@ class MindCheckUiPolish {
         cardTheme: CardThemeData(
           color: cardBg,
           elevation: 0,
-          margin: const EdgeInsets.only(bottom: 10),
+          surfaceTintColor: Colors.transparent,
+          margin: const EdgeInsets.only(bottom: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(color: borderColor, width: 1),
@@ -84,62 +85,64 @@ class MindCheckUiPolish {
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            minimumSize: const Size(56, 42),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            minimumSize: const Size(56, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+            elevation: 0,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
             textStyle: const TextStyle(
-              fontSize: 13.5,
+              fontSize: 13.2,
               fontWeight: FontWeight.w600,
             ),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            minimumSize: const Size(56, 42),
+            minimumSize: const Size(56, 40),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             side: BorderSide(color: borderColor),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
           ),
         ),
         inputDecorationTheme: base.inputDecorationTheme.copyWith(
           filled: true,
-          fillColor: isDark ? const Color(0xFF1A263C) : Colors.white,
+          fillColor: isDark ? const Color(0xFF162238) : Colors.white,
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide(color: borderColor),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide(color: borderColor),
           ),
         ),
         chipTheme: base.chipTheme.copyWith(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          side: BorderSide(color: borderColor),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(9),
           ),
         ),
         navigationBarTheme: base.navigationBarTheme.copyWith(
           height: 64,
-          backgroundColor: isDark ? const Color(0xFF111A2B) : Colors.white,
-          indicatorColor: cs.primary.withValues(alpha: isDark ? 0.24 : 0.14),
+          backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+          indicatorColor: cs.primary.withValues(alpha: isDark ? 0.24 : 0.12),
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         ),
       );
     }
 
-    // Không gian Sinh viên: Calm pastel dịu mắt, thoáng rộng, nút dễ bấm 1 tay
+    // Không gian Sinh viên: Pastel Mint & Kem sữa tinh tế kiểu Nhật/Hàn, thoáng rộng, mềm mại
     final studentCanvas =
-        isDark ? const Color(0xFF0E161A) : const Color(0xFFF5FAF8);
-    final studentCard = isDark ? const Color(0xFF162228) : Colors.white;
+        isDark ? const Color(0xFF0F191C) : const Color(0xFFFCFBF7);
+    final studentCard = isDark ? const Color(0xFF162428) : Colors.white;
     final softBorder =
-        isDark ? const Color(0xFF23343C) : const Color(0xFFE3EFEA);
+        isDark ? const Color(0xFF23373D) : const Color(0xFFE5EFEA);
 
     return base.copyWith(
       scaffoldBackgroundColor: studentCanvas,
@@ -148,68 +151,71 @@ class MindCheckUiPolish {
       cardTheme: CardThemeData(
         color: studentCard,
         elevation: 0,
+        surfaceTintColor: Colors.transparent,
         margin: const EdgeInsets.only(bottom: 14),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: softBorder, width: 0.9),
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: softBorder, width: 1.0),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          minimumSize: const Size(64, 46),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
           ),
           textStyle: const TextStyle(
-            fontSize: 14.5,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          minimumSize: const Size(64, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          minimumSize: const Size(64, 46),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          minimumSize: const Size(64, 46),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           side: BorderSide(color: softBorder, width: 1.2),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
           ),
         ),
       ),
       inputDecorationTheme: base.inputDecorationTheme.copyWith(
         filled: true,
-        fillColor: isDark ? const Color(0xFF1A2930) : const Color(0xFFF9FCFB),
+        fillColor: isDark ? const Color(0xFF1B2C31) : const Color(0xFFF3FCF9),
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide(color: softBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide(color: softBorder),
         ),
       ),
       chipTheme: base.chipTheme.copyWith(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        side: BorderSide(color: softBorder),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(999),
         ),
       ),
       navigationBarTheme: base.navigationBarTheme.copyWith(
-        height: 68,
-        backgroundColor: isDark ? const Color(0xFF131F24) : Colors.white,
+        height: 66,
+        backgroundColor: isDark ? const Color(0xFF152226) : Colors.white,
         indicatorColor: cs.primary.withValues(alpha: isDark ? 0.24 : 0.14),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       ),

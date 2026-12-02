@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../core/config/api_config.dart';
 import '../shared/api_service.dart';
 import '../shared/local_preferences.dart';
 import '../shared/models.dart';
 
 part 'state_v3_extension.dart';
+part 'state_v4_extension.dart';
 
 const bool kSeedDemoMode =
     bool.fromEnvironment('MINDCHECK_SEED_DEMO', defaultValue: false);
 const bool kProductionMode =
     bool.fromEnvironment('MINDCHECK_PRODUCTION', defaultValue: false);
-const String kDefaultApiUrl = String.fromEnvironment(
-  'MINDCHECK_API_URL',
-  defaultValue: 'http://127.0.0.1:8000/v1',
-);
+String get kDefaultApiUrl => MindCheckApiConfig.defaultApiV1Url;
 
 class MindCheckAppState {
   final String? guestId;
@@ -63,6 +62,12 @@ class MindCheckAppState {
   final ThemeMode themeMode;
   final String emergencyContactInfo;
   final List<CrisisAlertModel> crisisAlerts;
+  final CalendarStatusModel calendarStatus;
+  final List<StudentScheduleEventModel> upcomingScheduleEvents;
+  final PassiveMoodAssessmentModel? passiveAssessment;
+  final ScheduleCheckinGreetingModel? checkinGreeting;
+  final bool activeCrisisBanner;
+  final CrisisAlertModel? activeCrisisAlert;
 
   MindCheckAppState({
     this.guestId,
@@ -77,7 +82,7 @@ class MindCheckAppState {
     this.companionPref = const CompanionPreference(),
     this.notificationPref = const NotificationPreference(),
     this.backendEnv = BackendEnvironment.contaboSingapore,
-    this.contaboBaseUrl = kDefaultApiUrl,
+    String? contaboBaseUrl,
     this.geminiApiKey =
         const String.fromEnvironment('GEMINI_API_KEY', defaultValue: ''),
     this.isAiTyping = false,
@@ -112,13 +117,20 @@ class MindCheckAppState {
     this.themeMode = ThemeMode.light,
     this.emergencyContactInfo = '',
     this.crisisAlerts = const [],
-  });
+    this.calendarStatus = const CalendarStatusModel(),
+    this.upcomingScheduleEvents = const [],
+    this.passiveAssessment,
+    this.checkinGreeting,
+    this.activeCrisisBanner = false,
+    this.activeCrisisAlert,
+  }) : contaboBaseUrl = contaboBaseUrl ?? kDefaultApiUrl;
 
   bool get simulateOfflineMode =>
       backendEnv == BackendEnvironment.offlineSimulated;
 
   MindCheckAppState copyWith({
     String? guestId,
+    bool clearGuest = false,
     String? subjectId,
     String? userId,
     String? userEmail,
@@ -167,9 +179,18 @@ class MindCheckAppState {
     ThemeMode? themeMode,
     String? emergencyContactInfo,
     List<CrisisAlertModel>? crisisAlerts,
+    CalendarStatusModel? calendarStatus,
+    List<StudentScheduleEventModel>? upcomingScheduleEvents,
+    PassiveMoodAssessmentModel? passiveAssessment,
+    bool clearPassiveAssessment = false,
+    ScheduleCheckinGreetingModel? checkinGreeting,
+    bool clearCheckinGreeting = false,
+    bool? activeCrisisBanner,
+    CrisisAlertModel? activeCrisisAlert,
+    bool clearActiveCrisisAlert = false,
   }) {
     return MindCheckAppState(
-      guestId: guestId ?? this.guestId,
+      guestId: clearGuest ? null : (guestId ?? this.guestId),
       subjectId: subjectId ?? this.subjectId,
       userId: clearAuth ? null : (userId ?? this.userId),
       userEmail: clearAuth ? null : (userEmail ?? this.userEmail),
@@ -221,6 +242,19 @@ class MindCheckAppState {
       themeMode: themeMode ?? this.themeMode,
       emergencyContactInfo: emergencyContactInfo ?? this.emergencyContactInfo,
       crisisAlerts: crisisAlerts ?? this.crisisAlerts,
+      calendarStatus: calendarStatus ?? this.calendarStatus,
+      upcomingScheduleEvents:
+          upcomingScheduleEvents ?? this.upcomingScheduleEvents,
+      passiveAssessment: clearPassiveAssessment
+          ? null
+          : (passiveAssessment ?? this.passiveAssessment),
+      checkinGreeting: clearCheckinGreeting
+          ? null
+          : (checkinGreeting ?? this.checkinGreeting),
+      activeCrisisBanner: activeCrisisBanner ?? this.activeCrisisBanner,
+      activeCrisisAlert: clearActiveCrisisAlert
+          ? null
+          : (activeCrisisAlert ?? this.activeCrisisAlert),
     );
   }
 }
@@ -229,6 +263,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
   MindCheckNotifier() : super(_initialState()) {
     _restorePersistedState();
     restoreV3State();
+    restoreV4State();
   }
 
   final _uuid = const Uuid();
@@ -275,7 +310,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
           sessionId: defaultSessionId,
           role: 'assistant',
           text:
-              'Chào bạn! Mình là MindCheck — bạn có thể hỏi mình bất cứ chủ đề nào (học tập, lập trình, đời sống, giải trí) hoặc chia sẻ tâm sự hằng ngày nhé!',
+              'Chào bạn! Mình là Rù Rì — bạn có thể hỏi mình bất cứ chủ đề nào (học tập, lập trình, đời sống, giải trí) hoặc chia sẻ tâm sự hằng ngày nhé!',
           quickReplies: const [
             'Dạ khá mệt, gần đây em ngủ không ngon giấc ạ.',
             'Mình đang lo thi cuối kỳ',
@@ -491,6 +526,13 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
       ],
       staffDirectory: const [
         StaffAccountModel(
+          staffId: 'ctsv_01',
+          role: 'ctsv',
+          displayName: 'ThS. Phạm Minh Tuấn',
+          unitName: 'Phòng Công tác Sinh viên',
+          isActive: true,
+        ),
+        StaffAccountModel(
           staffId: 'qlsv_01',
           role: 'ctsv',
           displayName: 'ThS. Phạm Minh Tuấn',
@@ -664,6 +706,8 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
     if (!mounted) return;
     if (snap.guestId != null) {
       await prefs.setString(_kGuestId, snap.guestId!);
+    } else {
+      await prefs.remove(_kGuestId);
     }
     if (snap.subjectId != null) {
       await prefs.setString(_kSubjectId, snap.subjectId!);
@@ -1033,6 +1077,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
       messages: hasServerChats ? hydratedMessages : state.messages,
     );
     await _persistState();
+    await hydrateV4StudentFeatures();
   }
 
   void logoutStudentAccount() {
@@ -1267,7 +1312,12 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
     }
   }
 
-  Future<void> sendChatMessage(String text, {String? customClientMsgId}) async {
+  Future<void> sendChatMessage(
+    String text, {
+    String? customClientMsgId,
+    String? stickerId,
+    String? serverPromptOverride,
+  }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
 
@@ -1291,6 +1341,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
         sessionId: state.activeChatSessionId,
         role: 'user',
         text: trimmed,
+        stickerId: stickerId,
         state: state.simulateOfflineMode ? 'failed' : 'delivered',
         createdAt: DateTime.now(),
       );
@@ -1309,7 +1360,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
       final result = await _api.sendChatMessage(
         chatId: state.activeChatSessionId,
         clientMessageId: clientMsgId,
-        text: trimmed,
+        text: (serverPromptOverride ?? trimmed).trim(),
         pref: state.companionPref,
         memories: state.memories,
         env: state.backendEnv,
@@ -1326,11 +1377,36 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
 
       MemoryProposal? proposal;
       if (result['memory_proposal'] != null) {
-        final mp = result['memory_proposal'] as Map<String, dynamic>;
+        final mp = Map<String, dynamic>.from(result['memory_proposal'] as Map);
         proposal = MemoryProposal(
           proposalId: mp['proposal_id'].toString(),
           sourceMessageId: clientMsgId,
           candidateText: mp['candidate_text'].toString(),
+        );
+      }
+
+      final rawProposals =
+          result['schedule_proposals'] as List<dynamic>? ?? const [];
+      final parsedScheduleProposals = rawProposals
+          .whereType<Map>()
+          .map((e) =>
+              ScheduleProposalModel.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+
+      final bool isCrisisTriggered = result['crisis_triggered'] == true ||
+          result['suggested_action'] == 'open_safety_support';
+
+      CrisisAlertModel? serverCrisisAlert;
+      if (result['crisis_alert'] is Map) {
+        serverCrisisAlert = CrisisAlertModel.fromJson(
+          Map<String, dynamic>.from(result['crisis_alert'] as Map),
+        );
+      }
+
+      SoftNudgeModel? parsedSoftNudge;
+      if (result['soft_nudge'] is Map) {
+        parsedSoftNudge = SoftNudgeModel.fromJson(
+          Map<String, dynamic>.from(result['soft_nudge'] as Map),
         );
       }
 
@@ -1348,20 +1424,39 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
         messageId: _uuid.v4(),
         sessionId: state.activeChatSessionId,
         role: 'assistant',
-        text: result['reply'].toString(),
+        text: (result['reply_text'] ?? result['reply']).toString(),
         quickReplies: List<String>.from(result['quick_replies'] ?? const []),
         suggestedAction: action,
         memoryProposal: proposal,
+        scheduleProposals: parsedScheduleProposals,
+        crisisTriggered: isCrisisTriggered,
+        softNudge: parsedSoftNudge,
+        latencyMs: (result['latency_ms'] as num?)?.toDouble(),
+        llmProviderUsed: result['llm_provider_used']?.toString(),
         providerBadge: result['provider_badge']?.toString() ??
-            'Contabo SG • Gemini 2.5 Flash',
+            'Rù Rì • Người bạn Đồng hành',
         createdAt: DateTime.now(),
       );
 
       state = state.copyWith(
         messages: [...deliveredMessages, aiMsg],
         isAiTyping: false,
+        activeCrisisBanner:
+            isCrisisTriggered ? true : state.activeCrisisBanner,
+        activeCrisisAlert: serverCrisisAlert ?? state.activeCrisisAlert,
+        crisisAlerts: serverCrisisAlert != null
+            ? [
+                serverCrisisAlert,
+                ...state.crisisAlerts.where(
+                  (a) => a.alertId != serverCrisisAlert!.alertId,
+                ),
+              ]
+            : state.crisisAlerts,
       );
       _persistState();
+      if (!isCrisisTriggered && result['latency_ms'] != null && mounted) {
+        refreshPassiveAssessment();
+      }
     } catch (_) {
       if (!mounted) return;
       final failedMessages = state.messages
@@ -2017,11 +2112,15 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
     final updatedTokens = Map<String, String>.from(state.staffTokens);
     updatedTokens[cleanStaffId] = token;
     state = state.copyWith(
+      clearGuest: true,
+      clearAuth: true,
+      hasAcceptedPrivacy: false,
       staffTokens: updatedTokens,
       authenticatedStaffId: cleanStaffId,
       authenticatedStaffRole: resolvedRole,
       isStaffDemoSwitchEnabled: false,
     );
+    await _persistState();
     recordAuditEvent(
       actor: cleanStaffId,
       action: 'STAFF_LOGIN (${localStaff?.role ?? serverRole ?? "staff"})',

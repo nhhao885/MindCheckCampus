@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
 import '../../app/theme.dart';
+import '../../core/widgets/ruri_stickers.dart';
 import '../../shared/api_service.dart';
 import '../../shared/models.dart';
 import '../support/support_booking_screen.dart';
@@ -96,7 +97,7 @@ void showCompanionPersonalizationModal(BuildContext context, WidgetRef ref) {
                       .updateCompanionPreference(
                         CompanionPreference(
                           nickname: nameCtrl.text.trim().isEmpty
-                              ? 'MindCheck'
+                              ? 'Rù Rì'
                               : nameCtrl.text.trim(),
                           userPronoun: parts[0],
                           aiPronoun: parts[1],
@@ -140,7 +141,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
   EmergencyShareMode _shareMode = EmergencyShareMode.anonymousCode;
   final TextEditingController _emergencyContactCtrl = TextEditingController();
   final TextEditingController _nicknameCtrl =
-      TextEditingController(text: 'MindCheck');
+      TextEditingController(text: 'Rù Rì');
   String _selectedPronoun = 'bạn - mình';
   String _selectedTone = 'ấm áp, gần gũi';
 
@@ -206,7 +207,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
     notifier.updateCompanionPreference(
       CompanionPreference(
         nickname: _nicknameCtrl.text.trim().isEmpty
-            ? 'MindCheck'
+            ? 'Rù Rì'
             : _nicknameCtrl.text.trim(),
         userPronoun: parts[0],
         aiPronoun: parts[1],
@@ -229,13 +230,16 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
         final isCompact = screenWidth < 520;
         final isUltraCompact = screenWidth < 375;
 
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final cs = Theme.of(context).colorScheme;
+
         return Scaffold(
-          backgroundColor: AppColors.healingCanvas,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           appBar: AppBar(
-            backgroundColor: Colors.white,
-            foregroundColor: AppColors.slateText,
-            surfaceTintColor: Colors.white,
-            titleSpacing: isUltraCompact ? 8 : (isCompact ? 10 : 16),
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            foregroundColor: cs.onSurface,
+            surfaceTintColor: Colors.transparent,
+            titleSpacing: isUltraCompact ? 8 : (isCompact ? 12 : 18),
             title: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -243,13 +247,15 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: AppColors.healingTeal,
-                      borderRadius: BorderRadius.circular(10),
+                      color: isDark
+                          ? const Color(0xFF1F3E3B)
+                          : AppColors.healingTealSoft,
+                      borderRadius: BorderRadius.circular(11),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.spa_rounded,
-                      color: Colors.white,
-                      size: 19,
+                      color: cs.primary,
+                      size: 18,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -259,7 +265,8 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                     'Thiết lập không gian Sinh viên',
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: isUltraCompact ? 14 : 16.5,
+                      fontSize: isUltraCompact ? 14 : 16,
+                      color: cs.onSurface,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -268,16 +275,19 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
             ),
             actions: [
               TextButton.icon(
-                style: isCompact
-                    ? TextButton.styleFrom(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isUltraCompact ? 6 : 8,
-                        ),
-                        minimumSize: const Size(44, 34),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
-                      )
-                    : null,
+                style: TextButton.styleFrom(
+                  backgroundColor: isDark
+                      ? const Color(0xFF3E1820)
+                      : const Color(0xFFFFEFEF),
+                  shape: const StadiumBorder(),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isUltraCompact ? 8 : 10,
+                    vertical: 5,
+                  ),
+                  minimumSize: const Size(44, 34),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -287,14 +297,14 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                 icon: const Icon(
                   Icons.emergency_rounded,
                   color: AppColors.riskHigh,
-                  size: 17,
+                  size: 16,
                 ),
                 label: Text(
                   isUltraCompact ? 'SOS' : 'Khẩn cấp 115',
                   style: TextStyle(
                     color: AppColors.riskHigh,
                     fontWeight: FontWeight.bold,
-                    fontSize: isUltraCompact ? 12 : 13.5,
+                    fontSize: isUltraCompact ? 11.8 : 12.5,
                   ),
                 ),
               ),
@@ -303,9 +313,9 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                   visualDensity: isCompact ? VisualDensity.compact : null,
                   tooltip: 'Cấu hình Máy chủ & AI API',
                   onPressed: widget.onOpenContaboConfig,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.cloud_done_outlined,
-                    color: AppColors.healingTeal,
+                    color: cs.primary,
                     size: 20,
                   ),
                 ),
@@ -319,7 +329,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
           ),
           body: Center(
             child: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.all(isCompact ? 16 : 24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
@@ -332,13 +342,15 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.healingTealSoft,
+                          color: isDark
+                              ? const Color(0xFF1F3E3B)
+                              : AppColors.healingTealSoft,
                           borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
                         child: Text(
                           'Tài khoản: $userEmail • Bước ${_step + 1}/4',
-                          style: const TextStyle(
-                            color: AppColors.healingTeal,
+                          style: TextStyle(
+                            color: cs.primary,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
@@ -356,9 +368,11 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                             margin: const EdgeInsets.symmetric(horizontal: 4),
                             decoration: BoxDecoration(
                               color: active
-                                  ? AppColors.healingTeal
-                                  : AppColors.healingBorder,
-                              borderRadius: BorderRadius.circular(4),
+                                  ? cs.primary
+                                  : (isDark
+                                      ? const Color(0xFF23373D)
+                                      : AppColors.healingBorder),
+                              borderRadius: BorderRadius.circular(999),
                             ),
                           ),
                         );
@@ -368,16 +382,14 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                     Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: isDark ? const Color(0xFF162428) : Colors.white,
                         borderRadius: BorderRadius.circular(AppRadius.xl),
-                        border: Border.all(color: AppColors.healingBorder),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF23373D)
+                              : AppColors.healingBorder,
+                        ),
+                        boxShadow: AppShadows.softCard(isDark: isDark),
                       ),
                       padding: EdgeInsets.all(isCompact ? 20 : 28),
                       child: _buildStepBody(context),
@@ -397,18 +409,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.healingTeal, Color(0xFF399E96)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: const Icon(Icons.spa_rounded, size: 46, color: Colors.white),
-          ),
+          RuriStickerView.byId('nhay_mat', size: 96, radius: 24),
           const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -467,6 +468,8 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Center(child: RuriStickerView.byId('nham_nhi_tra', size: 74, radius: 20)),
+          const SizedBox(height: 12),
           const Text(
             'Nguyên tắc đồng hành & Giới hạn của AI',
             style: TextStyle(
@@ -514,6 +517,8 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Center(child: RuriStickerView.byId('che_o', size: 74, radius: 20)),
+          const SizedBox(height: 12),
           const Text(
             'Quyền riêng tư & Cơ chế bảo vệ khi khẩn cấp',
             style: TextStyle(
@@ -566,21 +571,24 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
               borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(color: AppColors.healingBorder),
             ),
-            child: CheckboxListTile(
-              value: _policyChecked,
-              onChanged: (v) {
-                setState(() {
-                  _policyChecked = v ?? false;
-                  if (_policyChecked) _stepError = null;
-                });
-              },
-              controlAffinity: ListTileControlAffinity.leading,
-              title: const Text(
-                'Tôi đã hiểu giới hạn của AI, đồng ý Chính sách quyền riêng tư và lựa chọn cơ chế bảo vệ khẩn cấp ở trên.',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  color: AppColors.slateText,
+            child: Material(
+              color: Colors.transparent,
+              child: CheckboxListTile(
+                value: _policyChecked,
+                onChanged: (v) {
+                  setState(() {
+                    _policyChecked = v ?? false;
+                    if (_policyChecked) _stepError = null;
+                  });
+                },
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text(
+                  'Tôi đã hiểu giới hạn của AI, đồng ý Chính sách quyền riêng tư và lựa chọn cơ chế bảo vệ khẩn cấp ở trên.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: AppColors.slateText,
+                  ),
                 ),
               ),
             ),
@@ -625,6 +633,8 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Center(child: RuriStickerView.byId('lai_ten_lua', size: 74, radius: 20)),
+        const SizedBox(height: 12),
         const Text(
           'Cá nhân hóa người bạn đồng hành AI',
           style: TextStyle(

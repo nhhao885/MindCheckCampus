@@ -1,4 +1,6 @@
+import 'v4_calendar_and_assessment_models.dart';
 export 'crisis_and_rbac_models.dart';
+export 'v4_calendar_and_assessment_models.dart';
 
 enum ActorRole { student, ctsv, counselor1, counselor2, admin }
 
@@ -11,7 +13,7 @@ class CompanionPreference {
   final String tone;
 
   const CompanionPreference({
-    this.nickname = 'MindCheck',
+    this.nickname = 'Rù Rì',
     this.userPronoun = 'bạn',
     this.aiPronoun = 'mình',
     this.tone = 'ấm áp, gần gũi',
@@ -40,7 +42,7 @@ class CompanionPreference {
 
   factory CompanionPreference.fromJson(Map<String, dynamic> json) {
     return CompanionPreference(
-      nickname: json['nickname']?.toString() ?? 'MindCheck',
+      nickname: json['nickname']?.toString() ?? 'Rù Rì',
       userPronoun:
           (json['userPronoun'] ?? json['user_pronoun'])?.toString() ?? 'bạn',
       aiPronoun:
@@ -218,7 +220,13 @@ class ChatMessageModel {
   final List<String> quickReplies;
   final String? suggestedAction;
   final MemoryProposal? memoryProposal;
+  final List<ScheduleProposalModel> scheduleProposals;
+  final bool crisisTriggered;
+  final SoftNudgeModel? softNudge;
+  final double? latencyMs;
+  final String? llmProviderUsed;
   final String providerBadge;
+  final String? stickerId;
   final DateTime createdAt;
 
   ChatMessageModel({
@@ -230,13 +238,23 @@ class ChatMessageModel {
     this.quickReplies = const [],
     this.suggestedAction,
     this.memoryProposal,
-    this.providerBadge = 'Contabo SG • Gemini 2.5 Flash',
+    this.scheduleProposals = const [],
+    this.crisisTriggered = false,
+    this.softNudge,
+    this.latencyMs,
+    this.llmProviderUsed,
+    this.providerBadge = 'Rù Rì • Người bạn Đồng hành',
+    this.stickerId,
     required this.createdAt,
   });
 
   ChatMessageModel copyWith({
     String? state,
     MemoryProposal? memoryProposal,
+    List<ScheduleProposalModel>? scheduleProposals,
+    bool? crisisTriggered,
+    SoftNudgeModel? softNudge,
+    String? stickerId,
   }) {
     return ChatMessageModel(
       messageId: messageId,
@@ -247,7 +265,13 @@ class ChatMessageModel {
       quickReplies: quickReplies,
       suggestedAction: suggestedAction,
       memoryProposal: memoryProposal ?? this.memoryProposal,
+      scheduleProposals: scheduleProposals ?? this.scheduleProposals,
+      crisisTriggered: crisisTriggered ?? this.crisisTriggered,
+      softNudge: softNudge ?? this.softNudge,
+      latencyMs: latencyMs,
+      llmProviderUsed: llmProviderUsed,
       providerBadge: providerBadge,
+      stickerId: stickerId ?? this.stickerId,
       createdAt: createdAt,
     );
   }
@@ -261,7 +285,13 @@ class ChatMessageModel {
         'quickReplies': quickReplies,
         'suggestedAction': suggestedAction,
         'memoryProposal': memoryProposal?.toJson(),
+        'scheduleProposals': scheduleProposals.map((e) => e.toJson()).toList(),
+        'crisisTriggered': crisisTriggered,
+        'softNudge': softNudge?.toJson(),
+        'latencyMs': latencyMs,
+        'llmProviderUsed': llmProviderUsed,
         'providerBadge': providerBadge,
+        'stickerId': stickerId,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -269,6 +299,9 @@ class ChatMessageModel {
     final rawQr = (json['quickReplies'] ?? json['quick_replies'])
         as List<dynamic>?;
     final rawMp = json['memoryProposal'] ?? json['memory_proposal'];
+    final rawSp = (json['scheduleProposals'] ?? json['schedule_proposals'])
+        as List<dynamic>?;
+    final rawSn = json['softNudge'] ?? json['soft_nudge'];
     return ChatMessageModel(
       messageId: (json['messageId'] ?? json['message_id'])?.toString() ?? '',
       sessionId: (json['sessionId'] ?? json['session_id'])?.toString() ??
@@ -283,9 +316,27 @@ class ChatMessageModel {
       memoryProposal: rawMp is Map
           ? MemoryProposal.fromJson(Map<String, dynamic>.from(rawMp))
           : null,
+      scheduleProposals: rawSp != null
+          ? rawSp
+              .whereType<Map>()
+              .map((e) =>
+                  ScheduleProposalModel.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : const [],
+      crisisTriggered:
+          (json['crisisTriggered'] ?? json['crisis_triggered']) as bool? ??
+              false,
+      softNudge: rawSn is Map
+          ? SoftNudgeModel.fromJson(Map<String, dynamic>.from(rawSn))
+          : null,
+      latencyMs:
+          ((json['latencyMs'] ?? json['latency_ms']) as num?)?.toDouble(),
+      llmProviderUsed:
+          (json['llmProviderUsed'] ?? json['llm_provider_used'])?.toString(),
       providerBadge:
           (json['providerBadge'] ?? json['provider_badge'])?.toString() ??
-              'Contabo SG • Gemini 2.5 Flash',
+              'Rù Rì • Người bạn Đồng hành',
+      stickerId: (json['stickerId'] ?? json['sticker_id'])?.toString(),
       createdAt: DateTime.tryParse(
             (json['createdAt'] ?? json['created_at'])?.toString() ?? '',
           ) ??

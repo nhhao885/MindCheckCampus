@@ -4,6 +4,8 @@ import '../../app/state_provider.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/crisis_overlay_sheet.dart';
 import '../../core/widgets/mindcheck_widgets.dart';
+import '../../core/widgets/ruri_stickers.dart';
+import '../../core/widgets/v4_companion_widgets.dart';
 import '../../shared/models.dart';
 import '../support/support_booking_screen.dart';
 
@@ -115,55 +117,123 @@ class _VoluntaryScreeningHubScreenState
   @override
   Widget build(BuildContext context) {
     final appState = ref.watch(mindCheckProvider);
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final filteredHistory = appState.screeningHistory.where((item) {
       if (_historyToolFilter == 'ALL') return true;
       return item.toolId == _historyToolFilter;
     }).toList();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: double.infinity),
+          constraints: const BoxConstraints(maxWidth: 800),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!_inConsentScreen && !_inQuestionnaireScreen) ...[
-                const Text(
-                  'Thư viện công cụ sàng lọc tâm lý chuẩn hóa',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.slateText,
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: isDark
+                          ? const [Color(0xFF1A3535), Color(0xFF17272C)]
+                          : const [AppColors.healingTealSoft, Color(0xFFF7F4EC)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF284D4C)
+                          : const Color(0xFFD0F0E7),
+                    ),
+                    boxShadow: AppShadows.softCard(isDark: isDark),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      RuriStickerView.byId('kinh_lup', size: 56, radius: 16),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Thư viện công cụ sàng lọc tâm lý chuẩn hóa',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Hoàn toàn tự nguyện & riêng tư • Bảo vệ: ${appState.emergencyShareMode.displayLabel}.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Hoàn toàn tự nguyện và riêng tư. Chế độ bảo vệ khi có dấu hiệu rủi ro cao hiện tại: ${appState.emergencyShareMode.displayLabel}.',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.portalMutedText,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ...appState.screeningTools.map(
-                  (tool) => Card(
-                    margin: const EdgeInsets.only(bottom: 10),
+                ...appState.screeningTools.map((tool) {
+                  final (Color badgeBg, Color badgeFg) = switch (tool.toolId) {
+                    'PHQ-9' => (
+                        isDark
+                            ? const Color(0xFF1F3E3B)
+                            : AppColors.healingTealSoft,
+                        isDark
+                            ? const Color(0xFF63E6D1)
+                            : AppColors.healingTealDeep,
+                      ),
+                    'DASS-21' => (
+                        isDark
+                            ? const Color(0xFF3A2A1E)
+                            : AppColors.healingPeachSoft,
+                        isDark
+                            ? const Color(0xFFFFBFA3)
+                            : AppColors.healingPeachAccent,
+                      ),
+                    _ => (
+                        isDark
+                            ? const Color(0xFF2C3120)
+                            : AppColors.healingWarmSand,
+                        isDark
+                            ? const Color(0xFFEBD089)
+                            : const Color(0xFFA66C24),
+                      ),
+                  };
+
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 12),
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              CircleAvatar(
-                                backgroundColor: AppColors.healingTealSoft,
+                              Container(
+                                width: 46,
+                                height: 46,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: badgeBg,
+                                  borderRadius: BorderRadius.circular(15),
+                                ),
                                 child: Text(
                                   tool.toolId.split('-').first,
-                                  style: const TextStyle(
-                                    fontSize: 11,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.healingTeal,
+                                    color: badgeFg,
                                   ),
                                 ),
                               ),
@@ -174,29 +244,37 @@ class _VoluntaryScreeningHubScreenState
                                   children: [
                                     Text(
                                       tool.name,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontWeight: FontWeight.w800,
-                                        fontSize: 15.5,
-                                        color: AppColors.slateText,
+                                        fontSize: 15.2,
+                                        color: cs.onSurface,
                                       ),
                                     ),
                                     Text(
                                       tool.subtitle,
-                                      style: const TextStyle(
-                                        fontSize: 12.8,
-                                        color: AppColors.portalMutedText,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: cs.onSurfaceVariant,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              Chip(
-                                visualDensity: VisualDensity.compact,
-                                label: Text(
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: badgeBg,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
                                   '${tool.questions.length} câu',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
+                                    color: badgeFg,
                                   ),
                                 ),
                               ),
@@ -205,9 +283,10 @@ class _VoluntaryScreeningHubScreenState
                           const SizedBox(height: 10),
                           Text(
                             tool.description,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: AppColors.slateText,
+                              height: 1.42,
+                              color: cs.onSurfaceVariant,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -217,7 +296,7 @@ class _VoluntaryScreeningHubScreenState
                               onPressed: () => _selectTool(tool),
                               icon: const Icon(
                                 Icons.arrow_forward_rounded,
-                                size: 18,
+                                size: 17,
                               ),
                               label: const Text('Tìm hiểu & Thực hiện'),
                             ),
@@ -225,7 +304,21 @@ class _VoluntaryScreeningHubScreenState
                         ],
                       ),
                     ),
-                  ),
+                  );
+                }),
+                PassiveMoodRhythmCard(
+                  assessment: appState.passiveAssessment,
+                  onStartStandardScreening: appState.screeningTools.isNotEmpty
+                      ? () => _selectTool(
+                            appState.screeningTools.firstWhere(
+                              (t) => t.toolId == 'PHQ-9',
+                              orElse: () => appState.screeningTools.first,
+                            ),
+                          )
+                      : null,
+                  onRefresh: () => ref
+                      .read(mindCheckProvider.notifier)
+                      .refreshPassiveAssessment(),
                 ),
               ],
               if (_inConsentScreen && _selectedTool != null)
@@ -935,10 +1028,28 @@ class _VoluntaryScreeningHubScreenState
               ),
               const SizedBox(height: 8),
               if (filteredHistory.isEmpty)
-                const Card(
+                Card(
                   child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Chưa có lượt sàng lọc nào được lưu.'),
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
+                      children: [
+                        RuriStickerView.byId(
+                          'nham_nhi_tra',
+                          size: 50,
+                          radius: 14,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Chưa có lượt sàng lọc nào được lưu.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 )
               else

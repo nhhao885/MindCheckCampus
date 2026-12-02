@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/widgets/responsive_layout.dart';
+import 'core/widgets/ux_components.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/state_provider.dart';
 import 'app/theme.dart';
@@ -43,7 +44,7 @@ class MindCheckCampusApp extends ConsumerWidget {
       builder: (context, child) => KeyboardDismissWrapper(
         child: child ?? const SizedBox.shrink(),
       ),
-      title: 'MindCheck Campus',
+      title: 'Rù Rì',
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
       theme: MindCheckUiPolish.enhance(
@@ -110,39 +111,46 @@ class StudentMainShell extends ConsumerStatefulWidget {
 class _StudentMainShellState extends ConsumerState<StudentMainShell> {
   int _selectedIndex = 0;
 
-  Future<void> _confirmLogout() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Đăng xuất tài khoản'),
-        content: const Text(
-          'Bạn có chắc muốn đăng xuất khỏi MindCheck Campus?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Ở lại'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Đăng xuất'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
-      await ref.read(mindCheckProvider.notifier).logoutAnyActor();
-    }
-  }
+  static const _navItems = [
+    (
+      label: 'Bạn AI',
+      icon: Icons.chat_bubble_outline_rounded,
+      activeIcon: Icons.chat_bubble_rounded,
+    ),
+    (
+      label: 'Cảm xúc',
+      icon: Icons.favorite_border_rounded,
+      activeIcon: Icons.favorite_rounded,
+    ),
+    (
+      label: 'Sàng lọc',
+      icon: Icons.assignment_outlined,
+      activeIcon: Icons.assignment_rounded,
+    ),
+    (
+      label: 'Tư vấn',
+      icon: Icons.support_agent_outlined,
+      activeIcon: Icons.support_agent_rounded,
+    ),
+    (
+      label: 'Cài đặt',
+      icon: Icons.tune_outlined,
+      activeIcon: Icons.tune_rounded,
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authSessionProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     final pages = [
       StudentHomeAndChatScreen(
         onNavigateTab: (idx) => setState(() => _selectedIndex = idx),
       ),
-      const DailyAndMoodHubScreen(),
+      DailyAndMoodHubScreen(
+        onOpenScreeningTab: () => setState(() => _selectedIndex = 2),
+      ),
       VoluntaryScreeningHubScreen(
         onNavigateToBooking: () => setState(() => _selectedIndex = 3),
       ),
@@ -156,40 +164,57 @@ class _StudentMainShellState extends ConsumerState<StudentMainShell> {
             !MindCheckBreakpoints.isMobile(constraints.maxWidth);
         final isCompactMobile = constraints.maxWidth < 460;
         final isUltraCompact = constraints.maxWidth < 375;
+        final headerBg = isDark ? const Color(0xFF0F191C) : AppColors.healingCanvas;
+        final borderCol = isDark ? const Color(0xFF23373D) : AppColors.healingBorder;
 
         return Scaffold(
           appBar: AppBar(
-            backgroundColor: AppColors.healingTeal,
-            foregroundColor: Colors.white,
-            titleSpacing: isCompactMobile ? 10 : 16,
+            backgroundColor: headerBg,
+            foregroundColor: cs.onSurface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            toolbarHeight: isCompactMobile ? 60 : 64,
+            titleSpacing: isCompactMobile ? 14 : 20,
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Container(
+                height: 1,
+                color: borderCol.withValues(alpha: 0.7),
+              ),
+            ),
             title: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.psychology_alt_rounded, size: 20),
+                const RuriMascotAvatar(
+                  size: 38,
+                  radius: 13,
+                  showBorder: true,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'MindCheck • ${auth.companionNickname}',
+                        auth.companionNickname.trim() == 'Rù Rì'
+                            ? 'Rù Rì • Đồng hành'
+                            : 'Rù Rì • ${auth.companionNickname}',
                         style: TextStyle(
-                          fontSize: isUltraCompact ? 14 : 15.5,
-                          fontWeight: FontWeight.bold,
+                          fontSize: isUltraCompact ? 14.5 : 16,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                          color: cs.onSurface,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
+                      const SizedBox(height: 1),
                       Text(
                         auth.userEmail ?? CampusCatalog.schoolShortName,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          color: Colors.white70,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: cs.onSurfaceVariant,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -199,160 +224,286 @@ class _StudentMainShellState extends ConsumerState<StudentMainShell> {
               ],
             ),
             actions: [
-              IconButton(
-                visualDensity: isCompactMobile
-                    ? VisualDensity.compact
-                    : VisualDensity.standard,
-                constraints: isCompactMobile
-                    ? const BoxConstraints(minWidth: 34, minHeight: 34)
-                    : null,
-                padding: isCompactMobile ? const EdgeInsets.all(6) : null,
-                tooltip: 'Cá nhân hóa bạn AI',
-                onPressed: () =>
-                    showCompanionPersonalizationModal(context, ref),
-                icon: const Icon(Icons.tune_rounded, size: 20),
-              ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  visualDensity: isCompactMobile
-                      ? VisualDensity.compact
-                      : VisualDensity.standard,
-                  minimumSize: isCompactMobile ? const Size(44, 34) : null,
-                  tapTargetSize: isCompactMobile
-                      ? MaterialTapTargetSize.shrinkWrap
-                      : null,
-                  padding:
-                      EdgeInsets.symmetric(horizontal: isUltraCompact ? 6 : 10),
-                ),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SafetySupportScreen(),
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: IconButton(
+                  style: IconButton.styleFrom(
+                    backgroundColor: isDark
+                        ? const Color(0xFF1A2D32)
+                        : AppColors.healingTealSoft,
+                    foregroundColor: isDark
+                        ? const Color(0xFF5CE1CA)
+                        : AppColors.healingTealDeep,
+                    minimumSize: const Size(36, 36),
+                    padding: const EdgeInsets.all(7),
                   ),
-                ),
-                icon: const Icon(
-                  Icons.emergency_rounded,
-                  color: Colors.amberAccent,
-                  size: 17,
-                ),
-                label: Text(
-                  isCompactMobile ? 'SOS' : 'Khẩn cấp',
-                  style: const TextStyle(
-                    color: Colors.amberAccent,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12.5,
-                  ),
+                  tooltip: 'Cá nhân hóa bạn AI',
+                  onPressed: () =>
+                      showCompanionPersonalizationModal(context, ref),
+                  icon: const Icon(Icons.auto_awesome_outlined, size: 18),
                 ),
               ),
-              IconButton(
-                visualDensity: isCompactMobile
-                    ? VisualDensity.compact
-                    : VisualDensity.standard,
-                constraints: isCompactMobile
-                    ? const BoxConstraints(minWidth: 34, minHeight: 34)
-                    : null,
-                padding: isCompactMobile ? const EdgeInsets.all(6) : null,
-                tooltip: 'Đăng xuất',
-                onPressed: _confirmLogout,
-                icon: const Icon(Icons.logout_rounded, size: 20),
+              Padding(
+                padding: EdgeInsets.only(right: isCompactMobile ? 12 : 18),
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    backgroundColor: isDark
+                        ? const Color(0xFF3E1820)
+                        : const Color(0xFFFFEFEF),
+                    foregroundColor: isDark
+                        ? const Color(0xFFFFB4B4)
+                        : AppColors.riskHigh,
+                    side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF7F2936)
+                          : const Color(0xFFFECACA),
+                      width: 1,
+                    ),
+                    shape: const StadiumBorder(),
+                    visualDensity: VisualDensity.compact,
+                    minimumSize: Size(isCompactMobile ? 54 : 88, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isUltraCompact ? 10 : 12,
+                      vertical: 6,
+                    ),
+                  ),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SafetySupportScreen(),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.emergency_rounded,
+                    color: isDark
+                        ? const Color(0xFFFF9B9B)
+                        : AppColors.riskHigh,
+                    size: 16,
+                  ),
+                  label: Text(
+                    isCompactMobile ? 'SOS' : 'Khẩn cấp',
+                    style: TextStyle(
+                      color: isDark
+                          ? const Color(0xFFFFB4B4)
+                          : AppColors.riskHigh,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.2,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
           body: useNavigationRail
               ? Row(
                   children: [
-                    NavigationRail(
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                      selectedIndex: _selectedIndex,
-                      onDestinationSelected: (idx) =>
-                          setState(() => _selectedIndex = idx),
-                      labelType: NavigationRailLabelType.all,
-                      leading: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: FloatingActionButton.small(
-                          heroTag: 'new_chat_fab',
-                          tooltip: 'Tạo cuộc trò chuyện mới',
-                          backgroundColor: AppColors.healingTealSoft,
-                          foregroundColor: AppColors.healingTeal,
-                          elevation: 0,
-                          onPressed: () {
-                            ref
-                                .read(mindCheckProvider.notifier)
-                                .createNewChatSession();
-                            setState(() => _selectedIndex = 0);
-                          },
-                          child: const Icon(Icons.add_comment_outlined),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF142125)
+                            : Colors.white,
+                        border: Border(
+                          right: BorderSide(color: borderCol, width: 1),
                         ),
                       ),
-                      destinations: const [
-                        NavigationRailDestination(
-                          icon: Icon(Icons.chat_bubble_outline_rounded),
-                          selectedIcon: Icon(Icons.chat_bubble_rounded),
-                          label: Text('Bạn AI'),
+                      child: NavigationRail(
+                        backgroundColor: Colors.transparent,
+                        indicatorColor: isDark
+                            ? const Color(0xFF21423F)
+                            : AppColors.healingTealSoft,
+                        selectedIconTheme: IconThemeData(
+                          color: isDark
+                              ? const Color(0xFF5CE1CA)
+                              : AppColors.healingTealDeep,
                         ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.mood_outlined),
-                          selectedIcon: Icon(Icons.mood_rounded),
-                          label: Text('Cảm xúc'),
+                        selectedLabelTextStyle: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: isDark
+                              ? const Color(0xFF5CE1CA)
+                              : AppColors.healingTealDeep,
                         ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.assignment_outlined),
-                          selectedIcon: Icon(Icons.assignment_rounded),
-                          label: Text('Sàng lọc'),
+                        unselectedLabelTextStyle: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: cs.onSurfaceVariant,
                         ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.support_agent_outlined),
-                          selectedIcon: Icon(Icons.support_agent_rounded),
-                          label: Text('Tư vấn'),
+                        selectedIndex: _selectedIndex,
+                        onDestinationSelected: (idx) =>
+                            setState(() => _selectedIndex = idx),
+                        labelType: NavigationRailLabelType.all,
+                        leading: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          child: FloatingActionButton.small(
+                            heroTag: 'new_chat_fab',
+                            tooltip: 'Tạo cuộc trò chuyện mới',
+                            backgroundColor: isDark
+                                ? const Color(0xFF21423F)
+                                : AppColors.healingTealSoft,
+                            foregroundColor: isDark
+                                ? const Color(0xFF5CE1CA)
+                                : AppColors.healingTealDeep,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            onPressed: () {
+                              ref
+                                  .read(mindCheckProvider.notifier)
+                                  .createNewChatSession();
+                              setState(() => _selectedIndex = 0);
+                            },
+                            child: const Icon(Icons.add_comment_rounded, size: 19),
+                          ),
                         ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.memory_outlined),
-                          selectedIcon: Icon(Icons.memory_rounded),
-                          label: Text('Cài đặt'),
-                        ),
-                      ],
+                        destinations: [
+                          for (final item in _navItems)
+                            NavigationRailDestination(
+                              icon: Icon(item.icon),
+                              selectedIcon: Icon(item.activeIcon),
+                              label: Text(item.label),
+                            ),
+                        ],
+                      ),
                     ),
-                    const VerticalDivider(width: 1),
                     Expanded(child: pages[_selectedIndex]),
                   ],
                 )
               : pages[_selectedIndex],
           bottomNavigationBar: useNavigationRail
               ? null
-              : CenteredDesktopNavBar(child: NavigationBar(
+              : _StudentFloatingPillNavBar(
                   selectedIndex: _selectedIndex,
-                  onDestinationSelected: (idx) =>
-                      setState(() => _selectedIndex = idx),
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.chat_bubble_outline_rounded),
-                      selectedIcon: Icon(Icons.chat_bubble_rounded),
-                      label: 'Bạn AI',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.mood_outlined),
-                      selectedIcon: Icon(Icons.mood_rounded),
-                      label: 'Cảm xúc',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.assignment_outlined),
-                      selectedIcon: Icon(Icons.assignment_rounded),
-                      label: 'Sàng lọc',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.support_agent_outlined),
-                      selectedIcon: Icon(Icons.support_agent_rounded),
-                      label: 'Tư vấn',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.memory_outlined),
-                      selectedIcon: Icon(Icons.memory_rounded),
-                      label: 'Cài đặt',
-                    ),
-                  ],
-                )),
+                  onSelect: (idx) => setState(() => _selectedIndex = idx),
+                  items: _navItems,
+                ),
         );
       },
+    );
+  }
+}
+
+class _StudentFloatingPillNavBar extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+  final List<({String label, IconData icon, IconData activeIcon})> items;
+
+  const _StudentFloatingPillNavBar({
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.items,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final bg = isDark ? const Color(0xFF162529) : Colors.white;
+    final border = isDark ? const Color(0xFF263B42) : AppColors.healingBorder;
+    final activePill = isDark
+        ? const Color(0xFF20413E)
+        : AppColors.healingTealSoft;
+    final activeFg = isDark
+        ? const Color(0xFF63E6D1)
+        : AppColors.healingTealDeep;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+        child: Container(
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: border, width: 1),
+            boxShadow: AppShadows.floatingNav(isDark: isDark),
+          ),
+          child: Row(
+            children: [
+              for (int i = 0; i < items.length; i++)
+                Expanded(
+                  child: _FloatingNavTabItem(
+                    label: items[i].label,
+                    icon: items[i].icon,
+                    activeIcon: items[i].activeIcon,
+                    selected: selectedIndex == i,
+                    activePillColor: activePill,
+                    activeForeground: activeFg,
+                    inactiveForeground: cs.onSurfaceVariant,
+                    onTap: () => onSelect(i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FloatingNavTabItem extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final IconData activeIcon;
+  final bool selected;
+  final Color activePillColor;
+  final Color activeForeground;
+  final Color inactiveForeground;
+  final VoidCallback onTap;
+
+  const _FloatingNavTabItem({
+    required this.label,
+    required this.icon,
+    required this.activeIcon,
+    required this.selected,
+    required this.activePillColor,
+    required this.activeForeground,
+    required this.inactiveForeground,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+          decoration: BoxDecoration(
+            color: selected ? activePillColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                selected ? activeIcon : icon,
+                size: 20,
+                color: selected ? activeForeground : inactiveForeground,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                  color: selected ? activeForeground : inactiveForeground,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

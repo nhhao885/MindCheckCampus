@@ -362,74 +362,59 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
         )
         .length;
 
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderCol = isDark ? const Color(0xFF1F2D45) : AppColors.portalBorder;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Thanh bảo mật & bộ lọc Phòng QLSV
+        PortalRoleHeaderBanner(
+          role: ActorRole.ctsv,
+          title: 'Thống kê Sức khỏe Tinh thần Toàn trường',
+          subtitle:
+              'Số liệu tổng hợp ẩn danh theo khoa và niên khóa • 0% thông tin định danh cá nhân.',
+          trailing: FilledButton.tonalIcon(
+            onPressed: () => _showExportCsvDialog(
+              context,
+              isSuppressed: isSuppressed,
+              sampleSize: sampleSize,
+              minGroup: minGroup,
+              totalScreenings: totalScreenings,
+              totalHighRisk: totalHighRisk,
+              highRiskPct: highRiskPct,
+              totalConnected: totalConnected,
+              moodCount: moodCount,
+              avgMoodStr: avgMoodStr,
+              cbtCompleted: cbtCompleted,
+            ),
+            icon: const Icon(Icons.download_rounded, size: 17),
+            label: const Text('Xuất CSV ẩn danh'),
+          ),
+        ),
+
+        // Thanh bộ lọc gọn liền mạch kèm trạng thái k-Anonymity
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Wrap(
-                  spacing: 16,
-                  runSpacing: 12,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Thống kê Sức khỏe Tinh thần Toàn trường',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.portalSlateDark,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Số liệu tổng hợp ẩn danh theo khoa và niên khóa, bảo mật tuyệt đối thông tin cá nhân sinh viên.',
-                          style: TextStyle(
-                            fontSize: 12.8,
-                            color: AppColors.portalMutedText,
-                          ),
-                        ),
-                      ],
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: () => _showExportCsvDialog(
-                        context,
-                        isSuppressed: isSuppressed,
-                        sampleSize: sampleSize,
-                        minGroup: minGroup,
-                        totalScreenings: totalScreenings,
-                        totalHighRisk: totalHighRisk,
-                        highRiskPct: highRiskPct,
-                        totalConnected: totalConnected,
-                        moodCount: moodCount,
-                        avgMoodStr: avgMoodStr,
-                        cbtCompleted: cbtCompleted,
-                      ),
-                      icon: const Icon(Icons.download_rounded, size: 18),
-                      label: const Text('Xuất CSV ẩn danh'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 12,
+                  spacing: 10,
                   runSpacing: 10,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     SizedBox(
-                      width: 240,
+                      width: 230,
                       child: DropdownButtonFormField<String>(
                         initialValue: widget.facultyFilter,
                         isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Khoa'),
+                        decoration: const InputDecoration(
+                          labelText: 'Khoa',
+                          prefixIcon:
+                              Icon(Icons.account_balance_outlined, size: 17),
+                        ),
                         items: [
                           const DropdownMenuItem(
                             value: 'ALL',
@@ -451,12 +436,15 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                       ),
                     ),
                     SizedBox(
-                      width: 190,
+                      width: 185,
                       child: DropdownButtonFormField<String>(
                         initialValue: widget.academicYearFilter,
                         isExpanded: true,
-                        decoration:
-                            const InputDecoration(labelText: 'Niên khóa'),
+                        decoration: const InputDecoration(
+                          labelText: 'Niên khóa',
+                          prefixIcon:
+                              Icon(Icons.school_outlined, size: 17),
+                        ),
                         items: const [
                           DropdownMenuItem(value: 'ALL', child: Text('Tất cả')),
                           DropdownMenuItem(
@@ -483,13 +471,28 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                     ),
                     Wrap(
                       spacing: 6,
+                      runSpacing: 6,
                       children: _periods.map((p) {
                         return ChoiceChip(
-                          label: Text(p.label, style: const TextStyle(fontSize: 12)),
+                          label: Text(
+                            p.label,
+                            style: const TextStyle(fontSize: 12),
+                          ),
                           selected: widget.periodFilter == p.key,
                           onSelected: (_) => widget.onPeriodChanged(p.key),
                         );
                       }).toList(),
+                    ),
+                    PortalStatusPill(
+                      label: isSuppressed
+                          ? 'k-Anonymity khóa ($sampleSize/$minGroup)'
+                          : 'Đạt chuẩn ẩn danh (n = $sampleSize)',
+                      color: isSuppressed
+                          ? AppColors.riskMedium
+                          : AppColors.riskLow,
+                      icon: isSuppressed
+                          ? Icons.lock_outline_rounded
+                          : Icons.verified_user_outlined,
                     ),
                   ],
                 ),
@@ -497,43 +500,93 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 6),
 
         if (isSuppressed)
-          Card(
-            color: AppColors.riskMediumBg,
-            child: Padding(
-              padding: const EdgeInsets.all(22),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(
-                    Icons.lock_person_rounded,
-                    color: AppColors.riskMedium,
-                    size: 34,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Đã ẩn chi tiết để bảo vệ quyền riêng tư nhóm nhỏ',
-                          style: TextStyle(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF92400E),
-                          ),
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF281F12)
+                  : const Color(0xFFFFFBEB),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: AppColors.riskMedium.withValues(alpha: 0.45),
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(13),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(width: 4.5, color: AppColors.riskMedium),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppColors.riskMedium
+                                    .withValues(alpha: isDark ? 0.2 : 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.lock_person_rounded,
+                                color: AppColors.riskMedium,
+                                size: 26,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Đã khóa hiển thị biểu đồ để bảo vệ quyền riêng tư nhóm nhỏ',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: isDark
+                                          ? const Color(0xFFFCD34D)
+                                          : const Color(0xFF92400E),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Nhóm lọc (${widget.facultyFilter} / ${widget.academicYearFilter}) hiện có cỡ mẫu n = $sampleSize < ngưỡng an toàn min_group_size = $minGroup do Quản trị viên cấu hình. Toàn bộ KPI và biểu đồ chi tiết được tự động ẩn để ngăn suy luận danh tính sinh viên.',
+                                    style: TextStyle(
+                                      height: 1.45,
+                                      fontSize: 13,
+                                      color: cs.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: LinearProgressIndicator(
+                                      value: minGroup > 0
+                                          ? (sampleSize / minGroup)
+                                              .clamp(0.04, 1.0)
+                                          : 0.04,
+                                      minHeight: 7,
+                                      color: AppColors.riskMedium,
+                                      backgroundColor: AppColors.riskMedium
+                                          .withValues(alpha: 0.18),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Nhóm lọc (${widget.facultyFilter} / ${widget.academicYearFilter}) hiện có cỡ mẫu n = $sampleSize < ngưỡng an toàn min_group_size = $minGroup do Quản trị viên cấu hình. Toàn bộ KPI và biểu đồ chi tiết được tự động ẩn để ngăn suy luận danh tính sinh viên.',
-                          style: const TextStyle(height: 1.45),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           )
@@ -585,7 +638,7 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                       value: '$moodCount • $avgMoodStr/5',
                       subtitle: '$cbtCompleted bài tập tự chăm sóc hoàn tất',
                       icon: Icons.self_improvement_rounded,
-                      accentColor: const Color(0xFF7C3AED),
+                      accentColor: AppColors.portalCounselorAccent,
                     ),
                   ),
                 ],
@@ -605,20 +658,20 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Phân tầng mức độ sàng lọc toàn trường',
                         style: TextStyle(
-                          fontSize: 16.5,
+                          fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.portalSlateDark,
+                          color: cs.onSurface,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
-                        'Tổng hợp từ $totalScreenings phiếu sàng lọc hợp lệ (n >= $minGroup):',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.portalMutedText,
+                        'Tổng hợp từ $totalScreenings phiếu sàng lọc hợp lệ (n >= $minGroup)',
+                        style: TextStyle(
+                          fontSize: 12.2,
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -667,12 +720,12 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Phân bổ công cụ & nhóm chủ đề quan tâm',
                         style: TextStyle(
-                          fontSize: 16.5,
+                          fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.portalSlateDark,
+                          color: cs.onSurface,
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -689,9 +742,10 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                                   Expanded(
                                     child: Text(
                                       t.label,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontWeight: FontWeight.w600,
                                         fontSize: 13,
+                                        color: cs.onSurface,
                                       ),
                                     ),
                                   ),
@@ -709,9 +763,10 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                                 borderRadius: BorderRadius.circular(8),
                                 child: LinearProgressIndicator(
                                   value: t.pct,
-                                  minHeight: 11,
+                                  minHeight: 10,
                                   color: t.color,
-                                  backgroundColor: AppColors.portalCanvas,
+                                  backgroundColor:
+                                      borderCol.withValues(alpha: 0.7),
                                 ),
                               ),
                             ],
@@ -734,7 +789,7 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
                 );
               }
               return Column(
-                children: [barCard, const SizedBox(height: 14), topicCard],
+                children: [barCard, const SizedBox(height: 12), topicCard],
               );
             },
           ),
@@ -747,102 +802,133 @@ class _QlsvDashboardViewState extends ConsumerState<QlsvDashboardView> {
     BuildContext context,
     MindCheckAppState appState,
   ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderCol = isDark ? const Color(0xFF1F2D45) : AppColors.portalBorder;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PortalRoleHeaderBanner(
+          role: ActorRole.ctsv,
+          title: 'Thư viện Kiến thức & Tài nguyên Sinh viên',
+          subtitle:
+              'Biên tập bài viết chăm sóc sức khỏe tinh thần hiển thị trực tiếp trên ứng dụng Sinh viên.',
+          trailing: FilledButton.icon(
+            onPressed: () => _showArticleEditorDialog(context),
+            icon: const Icon(Icons.post_add_rounded, size: 17),
+            label: const Text('Thêm bài viết mới'),
+          ),
+        ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Quản lý Thư viện Kiến thức & Tài nguyên Sinh viên',
-                      style: TextStyle(
-                        fontSize: 17.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.portalSlateDark,
+                if (appState.articles.isEmpty)
+                  const EmptyStateBanner(
+                    icon: Icons.menu_book_outlined,
+                    title: 'Chưa có tài nguyên nào',
+                    message:
+                        'Nhấn "Thêm bài viết mới" để xuất bản nội dung cho sinh viên.',
+                  )
+                else
+                  ...appState.articles.map(
+                    (art) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        tileColor: isDark
+                            ? const Color(0xFF152036)
+                            : AppColors.portalCanvas,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: borderCol),
+                        ),
+                        leading: Container(
+                          width: 38,
+                          height: 38,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF172554)
+                                : AppColors.portalNavySoft,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.menu_book_rounded,
+                            color: isDark
+                                ? const Color(0xFF60A5FA)
+                                : AppColors.portalNavy,
+                            size: 19,
+                          ),
+                        ),
+                        title: Text(
+                          art.title,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.8,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              PortalStatusPill(
+                                label: art.category,
+                                color: isDark
+                                    ? const Color(0xFF60A5FA)
+                                    : AppColors.portalNavy,
+                              ),
+                              Text(
+                                'Nguồn: ${art.verifiedSource}',
+                                style: TextStyle(
+                                  fontSize: 11.8,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Chỉnh sửa bài viết',
+                              icon: const Icon(Icons.edit_outlined, size: 19),
+                              onPressed: () => _showArticleEditorDialog(
+                                context,
+                                existing: art,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Xóa bài viết',
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                color: AppColors.riskHigh,
+                                size: 20,
+                              ),
+                              onPressed: () => ref
+                                  .read(mindCheckProvider.notifier)
+                                  .deleteKnowledgeArticle(
+                                    art.id,
+                                    actor: widget.activeStaffId,
+                                  ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Biên tập bài viết giáo dục sức khỏe tinh thần, kỹ năng học tập & hỗ trợ đời sống hiển thị trực tiếp trên App Sinh viên.',
-                      style: TextStyle(
-                        fontSize: 12.8,
-                        color: AppColors.portalMutedText,
-                      ),
-                    ),
-                  ],
-                ),
-                FilledButton.icon(
-                  onPressed: () => _showArticleEditorDialog(context),
-                  icon: const Icon(Icons.post_add_rounded, size: 18),
-                  label: const Text('Thêm bài viết mới'),
-                ),
+                  ),
               ],
             ),
-            const Divider(height: 22),
-            if (appState.articles.isEmpty)
-              const EmptyStateBanner(
-                icon: Icons.menu_book_outlined,
-                title: 'Chưa có tài nguyên nào',
-                message: 'Nhấn "Thêm bài viết mới" để xuất bản nội dung cho sinh viên.',
-              )
-            else
-              ...appState.articles.map(
-                (art) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFE0F2FE),
-                    child: Icon(
-                      Icons.menu_book_rounded,
-                      color: AppColors.portalNavy,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(
-                    art.title,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    '${art.category} • Nguồn: ${art.verifiedSource}',
-                    style: const TextStyle(fontSize: 12.5),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'Chỉnh sửa bài viết',
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () =>
-                            _showArticleEditorDialog(context, existing: art),
-                      ),
-                      IconButton(
-                        tooltip: 'Xóa bài viết',
-                        icon: const Icon(
-                          Icons.delete_outline,
-                          color: AppColors.riskHigh,
-                        ),
-                        onPressed: () => ref
-                            .read(mindCheckProvider.notifier)
-                            .deleteKnowledgeArticle(
-                              art.id,
-                              actor: widget.activeStaffId,
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 

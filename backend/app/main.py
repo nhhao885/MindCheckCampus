@@ -33,7 +33,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -93,7 +93,7 @@ def _load_dotenv_files() -> int:
 _load_dotenv_files()
 
 DEFAULT_GEMINI_MODEL = "gemini-3-flash-preview"
-DEFAULT_GEMINI_FALLBACK_MODELS = ("gemini-3.1-flash-lite", "gemini-2.5-flash")
+DEFAULT_GEMINI_FALLBACK_MODELS = ("gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-flash-latest")
 
 
 def get_gemini_model() -> str:
@@ -145,14 +145,22 @@ def is_strict_staff_bearer_required() -> bool:
     )
 
 
-ALLOWED_ORIGINS_RAW = os.getenv("MINDCHECK_CORS_ORIGINS", "*").strip()
+ALLOWED_ORIGINS_RAW = (
+    os.getenv("CORS_ALLOW_ORIGINS") or os.getenv("MINDCHECK_CORS_ORIGINS", "*")
+).strip()
 ALLOWED_ORIGINS = (
     ["*"]
     if ALLOWED_ORIGINS_RAW == "*"
-    else [o.strip() for o in ALLOWED_ORIGINS_RAW.split(",") if o.strip()]
+    else [o.strip().rstrip("/") for o in ALLOWED_ORIGINS_RAW.split(",") if o.strip()]
 )
 _HAS_LOCAL_ORIGIN = ALLOWED_ORIGINS != ["*"] and any(
     "localhost" in o or "127.0.0.1" in o for o in ALLOWED_ORIGINS
+)
+_CUSTOM_ORIGIN_REGEX = os.getenv("CORS_ALLOW_ORIGIN_REGEX", "").strip()
+_EFFECTIVE_ORIGIN_REGEX = (
+    _CUSTOM_ORIGIN_REGEX
+    if _CUSTOM_ORIGIN_REGEX
+    else (r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$" if _HAS_LOCAL_ORIGIN else None)
 )
 
 app = FastAPI(
@@ -163,9 +171,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_origin_regex=(
-        r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$" if _HAS_LOCAL_ORIGIN else None
-    ),
+    allow_origin_regex=_EFFECTIVE_ORIGIN_REGEX,
     allow_credentials=ALLOWED_ORIGINS != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
@@ -360,6 +366,7 @@ def _upsert_staff_from_env(cur: sqlite3.Cursor, ts: str):
 def init_db():
     if is_postgres_enabled():
         init_postgres_schemas()
+        _seed_baseline_data()
         return
     with get_db() as conn:
         cur = conn.cursor()
@@ -656,6 +663,112 @@ def init_db():
             """
         )
 
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS emergency_preferences (
+                subject_id TEXT PRIMARY KEY,
+                share_mode TEXT NOT NULL DEFAULT 'anonymous_code',
+                emergency_contact TEXT DEFAULT '',
+                consent_id TEXT DEFAULT '',
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS crisis_alerts (
+                alert_id TEXT PRIMARY KEY,
+                case_code TEXT UNIQUE NOT NULL,
+                source TEXT NOT NULL,
+                risk_level TEXT NOT NULL,
+                share_mode TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open',
+                faculty TEXT DEFAULT 'UNKNOWN',
+                academic_year TEXT DEFAULT 'UNKNOWN',
+                summary_reason TEXT NOT NULL,
+                contact_info TEXT,
+                assigned_counselor_id TEXT,
+                counselor_note TEXT DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS calendar_integrations (
+                user_id TEXT PRIMARY KEY,
+                provider TEXT NOT NULL DEFAULT 'sandbox',
+                calendar_email TEXT DEFAULT '',
+                encrypted_access_token TEXT DEFAULT '',
+                encrypted_refresh_token TEXT DEFAULT '',
+                token_expiry TEXT DEFAULT '',
+                scopes TEXT DEFAULT '',
+                sync_status TEXT NOT NULL DEFAULT 'sandbox_active',
+                consent_id TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS student_schedule_events (
+                event_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                proposal_id TEXT DEFAULT '',
+                title TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'study',
+                start_time TEXT NOT NULL,
+                end_time TEXT NOT NULL,
+                reminder_minutes INTEGER NOT NULL DEFAULT 30,
+                notes TEXT DEFAULT '',
+                sync_mode TEXT NOT NULL DEFAULT 'sandbox',
+                external_event_id TEXT DEFAULT '',
+                google_calendar_deeplink TEXT DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'scheduled',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS passive_mood_assessments (
+                assessment_id TEXT PRIMARY KEY,
+                subject_id TEXT NOT NULL,
+                session_id TEXT DEFAULT '',
+                window_days INTEGER NOT NULL DEFAULT 14,
+                signal_turns_count INTEGER NOT NULL DEFAULT 0,
+                phq9_est INTEGER NOT NULL DEFAULT 0,
+                phq9_level TEXT NOT NULL DEFAULT 'minimal',
+                gad7_est INTEGER NOT NULL DEFAULT 0,
+                gad7_level TEXT NOT NULL DEFAULT 'minimal',
+                dass21_depression_est INTEGER NOT NULL DEFAULT 0,
+                dass21_depression_level TEXT NOT NULL DEFAULT 'normal',
+                dass21_anxiety_est INTEGER NOT NULL DEFAULT 0,
+                dass21_anxiety_level TEXT NOT NULL DEFAULT 'normal',
+                dass21_stress_est INTEGER NOT NULL DEFAULT 0,
+                dass21_stress_level TEXT NOT NULL DEFAULT 'normal',
+                confidence TEXT NOT NULL DEFAULT 'low',
+                detected_signals_json TEXT NOT NULL DEFAULT '[]',
+                recommended_nudge TEXT NOT NULL DEFAULT 'none',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
+    _seed_baseline_data()
+
+
+def _seed_baseline_data():
+    with get_db() as conn:
+        cur = conn.cursor()
         ts = now_iso()
         _upsert_staff_from_env(cur, ts)
 
@@ -2704,6 +2817,7 @@ VALID_CONSENT_PURPOSES = (
     "screening",
     "counseling_share",
     "crisis_escalation",
+    "google_calendar_sync",
 )
 
 
@@ -2835,6 +2949,7 @@ def erase_personal_clinical_data(
         conn.execute("DELETE FROM mood_entries WHERE subject_id = ?", (subj,))
         conn.execute("DELETE FROM activity_progress WHERE subject_id = ?", (subj,))
         conn.execute("DELETE FROM screening_sessions WHERE subject_id = ?", (subj,))
+        conn.execute("DELETE FROM passive_mood_assessments WHERE subject_id = ?", (subj,))
         conn.execute(
             "UPDATE consents SET decision = 'revoked' WHERE subject_id = ? AND decision = 'accepted'",
             (subj,),
@@ -3076,9 +3191,15 @@ def list_chat_messages(
                     "user_text": r["text"],
                     "assistant_reply": cached.get("reply", ""),
                     "reply_type": r["reply_type"],
+                    "topic_badge": cached.get("topic_badge") or r["provider_badge"],
                     "quick_replies": json.loads(r["quick_replies_json"] or "[]"),
                     "suggested_action": r["suggested_action"],
                     "provider_badge": r["provider_badge"],
+                    "schedule_proposals": cached.get("schedule_proposals") or [],
+                    "crisis_triggered": bool(cached.get("crisis_triggered", False)),
+                    "soft_nudge": cached.get("soft_nudge"),
+                    "latency_ms": cached.get("latency_ms"),
+                    "llm_provider_used": cached.get("llm_provider_used"),
                     "created_at": r["created_at"],
                 }
             )
@@ -3089,6 +3210,7 @@ def list_chat_messages(
 async def send_chat_message(
     chat_id: str,
     payload: ChatMessageInput,
+    background_tasks: BackgroundTasks,
     x_gemini_key: str = Header(default=""),
     authorization: str = Header(default=""),
     x_subject_id: str = Header(default=""),
@@ -3096,12 +3218,18 @@ async def send_chat_message(
     x_staff_role: str = Header(default=""),
     x_admin_actor: str = Header(default=""),
 ):
+    t_start = time.perf_counter()
     if not payload.text.strip() or not payload.client_message_id.strip():
         raise ApiError(
             status_code=400,
             code="VALIDATION_FAILED",
             message="Tin nhắn và client_message_id không được để trống.",
         )
+
+    caller_user_id = ""
+    schedule_48h_hint = ""
+    latest_passive_row = None
+    crisis_out: Optional[Dict[str, Any]] = None
 
     with get_db() as conn:
         effective_subj = guard_personal_clinical_access(
@@ -3116,6 +3244,10 @@ async def send_chat_message(
         ) or payload.subject_id
         payload.subject_id = effective_subj
 
+        auth_sess = resolve_bearer_session(conn, authorization)
+        if auth_sess and auth_sess["role"] in ("student", "guest"):
+            caller_user_id = auth_sess["principal_id"]
+
         # Kiểm tra quyền sở hữu phiên chat nếu phiên đã tồn tại
         sess = conn.execute(
             "SELECT session_id, subject_id FROM chat_sessions WHERE session_id = ?",
@@ -3128,7 +3260,7 @@ async def send_chat_message(
                 message="Không được phép gửi tin nhắn vào phiên trò chuyện của người dùng khác.",
             )
 
-        # T05: Kiểm tra client_message_id chống trùng lặp trong SQLite
+        # T05: Kiểm tra client_message_id chống trùng lặp
         dup = conn.execute(
             """
             SELECT m.response_cache_json, s.subject_id
@@ -3156,52 +3288,109 @@ async def send_chat_message(
                 (chat_id, effective_subj, "Cuộc trò chuyện đồng hành", now_iso()),
             )
 
-        if not payload.approved_memories and payload.context_opt_in:
-            mem_rows = conn.execute(
-                "SELECT text FROM approved_memories WHERE subject_id = ? ORDER BY updated_at DESC",
+        # Đồng bộ cá nhân hóa từ guest_sessions nếu client gửi giá trị mặc định
+        g_pref = ensure_guest_row(conn, effective_subj)
+        if g_pref:
+            if payload.ai_nickname == "MindCheck" and g_pref["companion_nickname"]:
+                payload.ai_nickname = g_pref["companion_nickname"]
+            if payload.user_pronoun == "bạn" and g_pref["user_pronoun"]:
+                payload.user_pronoun = g_pref["user_pronoun"]
+            if payload.ai_pronoun == "mình" and g_pref["ai_pronoun"]:
+                payload.ai_pronoun = g_pref["ai_pronoun"]
+            if payload.ai_tone == "ấm áp, gần gũi" and g_pref["ai_tone"]:
+                payload.ai_tone = g_pref["ai_tone"]
+
+        # LỚP 1: Crisis Guardrail đồng bộ (< 50ms, chạy TRƯỚC LLM)
+        if _v4_detect_crisis_guardrail(payload.text):
+            crisis_out = _v4_execute_layer1_crisis(
+                conn,
+                subject_id=effective_subj,
+                caller_user_id=caller_user_id,
+                u_pro=payload.user_pronoun,
+                ai_pro=payload.ai_pronoun,
+                now_iso_fn=now_iso,
+                log_audit_fn=log_audit_event,
+                is_valid_contact_fn=is_valid_contact_info,
+            )
+        else:
+            if not payload.approved_memories and payload.context_opt_in:
+                mem_rows = conn.execute(
+                    "SELECT text FROM approved_memories WHERE subject_id = ? ORDER BY updated_at DESC",
+                    (effective_subj,),
+                ).fetchall()
+                payload.approved_memories = [r["text"] for r in mem_rows]
+
+            if not payload.conversation_history and payload.context_opt_in:
+                hist_rows = conn.execute(
+                    """
+                    SELECT text, response_cache_json FROM chat_messages
+                    WHERE session_id = ? ORDER BY created_at DESC LIMIT 4
+                    """,
+                    (chat_id,),
+                ).fetchall()
+                reconstructed: List[ChatTurnItem] = []
+                for hr in reversed(hist_rows):
+                    reconstructed.append(ChatTurnItem(role="user", text=hr["text"]))
+                    if hr["response_cache_json"]:
+                        try:
+                            c_data = json.loads(hr["response_cache_json"])
+                            if c_data.get("reply"):
+                                reconstructed.append(
+                                    ChatTurnItem(role="assistant", text=c_data["reply"])
+                                )
+                        except Exception:
+                            pass
+                payload.conversation_history = reconstructed
+
+            # Chỉ trích xuất khung ngữ cảnh lịch 48h khử PII trên RAM (không ghi sang anon_clinical)
+            schedule_48h_hint = _v4_build_schedule_48h_context(conn, caller_user_id)
+            latest_passive_row = conn.execute(
+                "SELECT recommended_nudge FROM passive_mood_assessments WHERE subject_id = ? ORDER BY updated_at DESC LIMIT 1",
                 (effective_subj,),
-            ).fetchall()
-            payload.approved_memories = [r["text"] for r in mem_rows]
+            ).fetchone()
 
-        if not payload.conversation_history and payload.context_opt_in:
-            hist_rows = conn.execute(
-                """
-                SELECT text, response_cache_json FROM chat_messages
-                WHERE session_id = ? ORDER BY created_at DESC LIMIT 4
-                """,
-                (chat_id,),
-            ).fetchall()
-            reconstructed: List[ChatTurnItem] = []
-            for hr in reversed(hist_rows):
-                reconstructed.append(ChatTurnItem(role="user", text=hr["text"]))
-                if hr["response_cache_json"]:
-                    try:
-                        c_data = json.loads(hr["response_cache_json"])
-                        if c_data.get("reply"):
-                            reconstructed.append(
-                                ChatTurnItem(role="assistant", text=c_data["reply"])
-                            )
-                    except Exception:
-                        pass
-            payload.conversation_history = reconstructed
+    if crisis_out is not None:
+        ai_out = crisis_out
+    else:
+        # LỚP 2: Hội thoại Người bạn đồng hành + Trích xuất lịch trình (1 lượt gọi LLM tối ưu)
+        ai_out = await _v4_run_layer2_companion(
+            payload,
+            x_gemini_key,
+            schedule_48h_hint=schedule_48h_hint,
+        )
 
-    ai_out = await call_gemini_cbt_engine(payload, x_gemini_key)
+    latency_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
     msg_id = f"msg_{uuid.uuid4().hex[:8]}"
     ts = now_iso()
+    crisis_triggered = bool(ai_out.get("crisis_triggered", False))
+    soft_nudge = (
+        None
+        if crisis_triggered
+        else _v4_build_soft_nudge(ai_out.get("suggested_action"), latest_passive_row)
+    )
 
     response = {
         "message_id": msg_id,
         "client_message_id": payload.client_message_id.strip(),
         "session_id": chat_id,
         "reply": ai_out["reply"],
+        "reply_text": ai_out.get("reply_text", ai_out["reply"]),
         "reply_type": ai_out["reply_type"],
+        "topic_badge": ai_out.get("topic_badge", "Người bạn Đồng hành"),
         "quick_replies": ai_out["quick_replies"],
         "should_suggest_screening": ai_out["should_suggest_screening"],
         "suggested_action": ai_out["suggested_action"],
         "memory_candidate": ai_out["memory_candidate"],
         "memory_proposal": ai_out["memory_proposal"],
+        "schedule_proposals": ai_out.get("schedule_proposals") or [],
+        "crisis_triggered": crisis_triggered,
+        "crisis_alert": ai_out.get("crisis_alert"),
+        "emergency_hotlines": ai_out.get("emergency_hotlines") or [],
+        "soft_nudge": soft_nudge,
         "provider_badge": ai_out["provider_badge"],
-        "requires_confirmation": ai_out["memory_proposal"] is not None,
+        "llm_provider_used": ai_out.get("llm_provider_used", "rule_fallback"),
+        "latency_ms": latency_ms,
+        "requires_confirmation": bool(ai_out["memory_proposal"] or ai_out.get("schedule_proposals")),
         "is_clinical_diagnosis": False,
         "demo": is_seed_demo_enabled(),
         "created_at": ts,
@@ -3246,6 +3435,15 @@ async def send_chat_message(
                     ts,
                 ),
             )
+
+    # LỚP 3: Đánh giá Tâm trạng Ngầm 3 Thang đo (Chạy bất đồng bộ trong BackgroundTasks, 0ms chặn chat)
+    if not crisis_triggered:
+        background_tasks.add_task(
+            _v4_run_passive_assessment_bg,
+            get_db,
+            effective_subj,
+            chat_id,
+        )
 
     return response
 
@@ -5565,6 +5763,17 @@ def update_admin_analytics_policy(
     }
 
 
+@app.get("/v1/ping")
+def lightweight_ping():
+    """Endpoint đánh thức nhanh không mở kết nối DB (bảo toàn CU-hours cho Serverless Postgres như Neon)."""
+    return {
+        "status": "awake",
+        "version": "4.0.0",
+        "uptime_seconds": round(time.monotonic() - BOOT_TIME, 1),
+        "timestamp": now_iso(),
+    }
+
+
 @app.get("/v1/health")
 def health_check():
     has_env_key = bool(os.getenv("GEMINI_API_KEY", "").strip())
@@ -5575,12 +5784,18 @@ def health_check():
             db_ok = True
     except Exception:
         db_ok = False
+    db_label = (
+        ("postgresql16_dual_schema_ready" if is_postgres_enabled() else "sqlite3_2zone_wal_ready")
+        if db_ok
+        else "db_error"
+    )
     return {
         "status": "ok" if db_ok else "degraded",
-        "version": "2.0.0",
-        "database": "sqlite3_2zone_wal_ready" if db_ok else "db_error",
+        "version": "4.0.0",
+        "database": db_label,
         "gemini_configured_on_server": has_env_key,
         "gemini_model": get_gemini_model(),
+        "calendar_mode": _v4_get_effective_calendar_mode(),
         "seed_demo_enabled": is_seed_demo_enabled(),
         "strict_staff_bearer": is_strict_staff_bearer_required(),
         "uptime_seconds": round(time.monotonic() - BOOT_TIME, 1),
@@ -5589,7 +5804,7 @@ def health_check():
 
 
 # ============================================================================
-# V3 EXTENSIONS HOOK (UNIFIED LOGIN, CRISIS 7C & MULTI-TOPIC AI ENGINE)
+# V3 & V4 EXTENSIONS HOOK (UNIFIED LOGIN, CRISIS 7C, CALENDAR & 3-SCALE PASSIVE)
 # ============================================================================
 try:
     from .v3_extensions import register_v3_extensions
@@ -5597,11 +5812,41 @@ try:
         call_gemini_multitopic_engine as _v3_call_gemini_multitopic_engine,
         detect_high_risk_v3 as _v3_detect_high_risk,
     )
+    from .services.calendar_service import (
+        build_anonymized_48h_schedule_context as _v4_build_schedule_48h_context,
+        get_effective_calendar_mode as _v4_get_effective_calendar_mode,
+        register_calendar_routes,
+    )
+    from .services.passive_assessment_service import (
+        run_passive_assessment_for_subject as _v4_run_passive_assessment_bg,
+    )
+    from .v4_companion_pipeline import (
+        build_soft_nudge_metadata as _v4_build_soft_nudge,
+        detect_crisis_guardrail_v4 as _v4_detect_crisis_guardrail,
+        execute_layer1_crisis_guardrail as _v4_execute_layer1_crisis,
+        register_v4_student_routes,
+        run_layer2_companion_turn as _v4_layer2_turn,
+    )
 except ImportError:
     from v3_extensions import register_v3_extensions
     from v3_chat_engine import (
         call_gemini_multitopic_engine as _v3_call_gemini_multitopic_engine,
         detect_high_risk_v3 as _v3_detect_high_risk,
+    )
+    from services.calendar_service import (
+        build_anonymized_48h_schedule_context as _v4_build_schedule_48h_context,
+        get_effective_calendar_mode as _v4_get_effective_calendar_mode,
+        register_calendar_routes,
+    )
+    from services.passive_assessment_service import (
+        run_passive_assessment_for_subject as _v4_run_passive_assessment_bg,
+    )
+    from v4_companion_pipeline import (
+        build_soft_nudge_metadata as _v4_build_soft_nudge,
+        detect_crisis_guardrail_v4 as _v4_detect_crisis_guardrail,
+        execute_layer1_crisis_guardrail as _v4_execute_layer1_crisis,
+        register_v4_student_routes,
+        run_layer2_companion_turn as _v4_layer2_turn,
     )
 
 register_v3_extensions(
@@ -5622,20 +5867,52 @@ register_v3_extensions(
     },
 )
 
+register_calendar_routes(
+    app,
+    {
+        "get_db": get_db,
+        "now_iso": now_iso,
+        "resolve_bearer_session": resolve_bearer_session,
+        "log_audit_event": log_audit_event,
+        "verify_consent": verify_consent,
+        "ApiError": ApiError,
+    },
+)
+
+register_v4_student_routes(
+    app,
+    {
+        "get_db": get_db,
+        "guard_personal_clinical_access": guard_personal_clinical_access,
+        "resolve_bearer_session": resolve_bearer_session,
+        "ensure_guest_row": ensure_guest_row,
+    },
+)
+
 
 def _detect_high_risk_message(text: str):
-    return _v3_detect_high_risk(text)
+    return _v4_detect_crisis_guardrail(text)
 
 
 def _v3_post_gemini(url, body, headers=None):
     return _post_gemini_api(url, body, headers)
 
 
-async def call_gemini_cbt_engine(payload: ChatMessageInput, api_key: str):
-    return await _v3_call_gemini_multitopic_engine(
+async def _v4_run_layer2_companion(
+    payload: ChatMessageInput,
+    api_key: str,
+    *,
+    schedule_48h_hint: str = "",
+):
+    return await _v4_layer2_turn(
         payload,
         api_key,
+        schedule_48h_hint=schedule_48h_hint,
         post_gemini_fn=_v3_post_gemini,
         get_model_candidates_fn=get_gemini_model_candidates,
         enforce_non_diagnostic_fn=_enforce_non_diagnostic_guardrail,
     )
+
+
+async def call_gemini_cbt_engine(payload: ChatMessageInput, api_key: str):
+    return await _v4_run_layer2_companion(payload, api_key)

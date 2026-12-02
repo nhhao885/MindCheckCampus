@@ -8,18 +8,22 @@ class SharedPreferences {
       MethodChannel('plugins.flutter.io/shared_preferences');
   static final Map<String, Object> _memoryStore = <String, Object>{};
   static SharedPreferences? _instance;
+  static bool _isMockMode = false;
 
   SharedPreferences._();
 
   static Future<SharedPreferences> getInstance() async {
     if (_instance != null) return _instance!;
     final prefs = SharedPreferences._();
-    await prefs._reloadFromPlatform();
+    if (!_isMockMode) {
+      await prefs._reloadFromPlatform();
+    }
     _instance = prefs;
     return prefs;
   }
 
   static void setMockInitialValues(Map<String, Object> values) {
+    _isMockMode = true;
     _memoryStore
       ..clear()
       ..addAll(values);
@@ -57,6 +61,7 @@ class SharedPreferences {
 
   Future<bool> setString(String key, String value) async {
     _memoryStore[key] = value;
+    if (_isMockMode) return true;
     try {
       await _channel.invokeMethod<bool>('setString', <String, dynamic>{
         'key': 'flutter.$key',
@@ -68,6 +73,7 @@ class SharedPreferences {
 
   Future<bool> setBool(String key, bool value) async {
     _memoryStore[key] = value;
+    if (_isMockMode) return true;
     try {
       await _channel.invokeMethod<bool>('setBool', <String, dynamic>{
         'key': 'flutter.$key',
@@ -112,6 +118,7 @@ class SharedPreferences {
 
   Future<bool> remove(String key) async {
     _memoryStore.remove(key);
+    if (_isMockMode) return true;
     try {
       await _channel.invokeMethod<bool>('remove', <String, dynamic>{
         'key': 'flutter.$key',
@@ -122,6 +129,7 @@ class SharedPreferences {
 
   Future<bool> clear() async {
     _memoryStore.clear();
+    if (_isMockMode) return true;
     try {
       await _channel.invokeMethod<bool>('clear');
     } catch (_) {}

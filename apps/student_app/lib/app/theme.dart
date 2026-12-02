@@ -32,46 +32,63 @@ class MindCheckTheme {
   );
 
   static ThemeData get studentDarkTheme {
-    const seed = Color(0xFF3FB8AD);
+    const seed = Color(0xFF4FD5C1);
     final cs = ColorScheme.fromSeed(
       seedColor: seed,
       brightness: Brightness.dark,
-      surface: const Color(0xFF141E22),
+      surface: const Color(0xFF152226),
     );
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: cs,
-      scaffoldBackgroundColor: const Color(0xFF0E161A),
+      scaffoldBackgroundColor: const Color(0xFF0F191C),
       pageTransitionsTheme: _snappyTransitions,
       cardTheme: CardThemeData(
-        color: const Color(0xFF172328),
+        color: const Color(0xFF162428),
         elevation: 0,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: Color(0xFF23343B)),
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: Color(0xFF23373D)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: const Color(0xFF162428),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(26),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Color(0xFF162428),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF14272B),
+        backgroundColor: Color(0xFF0F191C),
         foregroundColor: Color(0xFFEAF6F4),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF141E22),
+        backgroundColor: const Color(0xFF152226),
         indicatorColor: seed.withValues(alpha: 0.22),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF1B2A30),
+        fillColor: const Color(0xFF1B2C31),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF293C44)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Color(0xFF283E45)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF293C44)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Color(0xFF283E45)),
         ),
       ),
     );
@@ -88,28 +105,43 @@ class MindCheckTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: cs,
-      scaffoldBackgroundColor: const Color(0xFF0B111D),
+      scaffoldBackgroundColor: const Color(0xFF0B1120),
       pageTransitionsTheme: _snappyTransitions,
       cardTheme: CardThemeData(
-        color: const Color(0xFF162033),
+        color: const Color(0xFF111A2E),
         elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Color(0xFF1E293B)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: const Color(0xFF111A2E),
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFF24324B)),
         ),
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF111B2E),
-        foregroundColor: Colors.white,
+        backgroundColor: Color(0xFF0F172A),
+        foregroundColor: Color(0xFFF1F5F9),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
       ),
       inputDecorationTheme: InputDecorationTheme(
+        isDense: true,
         filled: true,
-        fillColor: const Color(0xFF1B273D),
+        fillColor: const Color(0xFF162238),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF2B3B57)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFF24344D)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFF24344D)),
         ),
       ),
     );

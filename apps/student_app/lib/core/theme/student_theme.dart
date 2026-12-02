@@ -5,9 +5,15 @@ ThemeData buildStudentTheme() {
   final colorScheme = ColorScheme.fromSeed(
     seedColor: AppColors.healingTeal,
     primary: AppColors.healingTeal,
-    secondary: AppColors.healingAccentAmber,
+    onPrimary: Colors.white,
+    primaryContainer: AppColors.healingTealSoft,
+    onPrimaryContainer: AppColors.healingTealDeep,
+    secondary: AppColors.healingPeachAccent,
+    secondaryContainer: AppColors.healingPeachSoft,
     surface: AppColors.healingSurface,
-    onSurface: AppColors.slateText,
+    onSurface: AppColors.studentInk,
+    onSurfaceVariant: AppColors.studentMuted,
+    outlineVariant: AppColors.healingBorder,
   );
 
   return ThemeData(
@@ -17,22 +23,37 @@ ThemeData buildStudentTheme() {
     appBarTheme: const AppBarTheme(
       centerTitle: false,
       elevation: 0,
-      scrolledUnderElevation: 0.5,
-      backgroundColor: AppColors.healingTeal,
-      foregroundColor: Colors.white,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: AppColors.healingCanvas,
+      foregroundColor: AppColors.studentInk,
     ),
     cardTheme: CardThemeData(
       color: AppColors.healingSurface,
-      elevation: 0.4,
+      elevation: 0,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: const BorderSide(color: AppColors.healingBorder, width: 0.8),
+        side: const BorderSide(color: AppColors.healingBorder, width: 1.0),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.healingSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: AppColors.healingSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: AppColors.healingMintMist,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -51,7 +72,8 @@ ThemeData buildStudentTheme() {
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.healingTeal,
         foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
@@ -59,8 +81,8 @@ ThemeData buildStudentTheme() {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.healingTeal,
-        side: const BorderSide(color: AppColors.healingTeal),
+        foregroundColor: AppColors.healingTealDeep,
+        side: const BorderSide(color: AppColors.healingBorder, width: 1.2),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -70,8 +92,8 @@ ThemeData buildStudentTheme() {
     navigationBarTheme: const NavigationBarThemeData(
       backgroundColor: Colors.white,
       indicatorColor: AppColors.healingTealSoft,
-      elevation: 2,
-      height: 68,
+      elevation: 0,
+      height: 66,
     ),
     chipTheme: ChipThemeData(
       backgroundColor: AppColors.healingWarmSand,
@@ -80,6 +102,11 @@ ThemeData buildStudentTheme() {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
+    ),
+    dividerTheme: const DividerThemeData(
+      color: AppColors.healingBorder,
+      thickness: 1,
+      space: 1,
     ),
   );
 }

@@ -221,14 +221,24 @@ def get_pg_pool():
         )
     if _POOL is None:
         dsn = os.getenv("DATABASE_URL", "").strip()
+        dsn_lower = dsn.lower()
+        is_serverless = "neon.tech" in dsn_lower or "supabase.com" in dsn_lower
+        is_pooler = "-pooler." in dsn_lower or ":6543" in dsn_lower
+        min_size = int(os.getenv("PG_POOL_MIN_SIZE", "0" if is_serverless else "2"))
+        max_size = int(os.getenv("PG_POOL_MAX_SIZE", "10" if is_serverless else "15"))
+        max_idle = float(os.getenv("PG_POOL_MAX_IDLE", "240"))
+        conn_kwargs: Dict[str, Any] = {
+            "row_factory": _compat_row_factory,
+        }
+        if not is_pooler:
+            conn_kwargs["options"] = "-c search_path=identity_vault,anon_clinical,public"
         _POOL = ConnectionPool(
             conninfo=dsn,
-            min_size=2,
-            max_size=15,
-            kwargs={
-                "row_factory": _compat_row_factory,
-                "options": "-c search_path=identity_vault,anon_clinical,public",
-            },
+            min_size=min_size,
+            max_size=max_size,
+            max_idle=max_idle,
+            check=ConnectionPool.check_connection,
+            kwargs=conn_kwargs,
             open=True,
         )
     return _POOL
@@ -237,9 +247,13 @@ def get_pg_pool():
 @contextmanager
 def get_pg_db():
     pool = get_pg_pool()
+    dsn_lower = (os.getenv("DATABASE_URL", "") or "").lower()
+    needs_local_search_path = "-pooler." in dsn_lower or ":6543" in dsn_lower
     with pool.connection() as raw_conn:
         compat = PgCompatConnection(raw_conn)
         try:
+            if needs_local_search_path:
+                raw_conn.execute("SET LOCAL search_path TO identity_vault, anon_clinical, public")
             yield compat
             raw_conn.commit()
         except Exception:

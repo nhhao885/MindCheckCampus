@@ -1,11 +1,11 @@
 {
-    "name": "mindcheck_student_app",
-    "short_name": "mindcheck_student_app",
+    "name": "Rù Rì",
+    "short_name": "Rù Rì",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#1DE7BF",
+    "theme_color": "#0F766E",
+    "description": "Rù Rì — Người bạn đồng hành tâm lý sinh viên định hướng CBT & Cổng tư vấn học đường.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -1,5 +1,7 @@
 import 'dart:async';
+import '../../core/widgets/ruri_stickers.dart';
 import '../../core/widgets/ux_components.dart';
+import '../../core/widgets/v4_companion_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
@@ -7,7 +9,8 @@ import '../../app/theme.dart';
 import '../../shared/models.dart';
 
 class DailyAndMoodHubScreen extends ConsumerStatefulWidget {
-  const DailyAndMoodHubScreen({super.key});
+  final VoidCallback? onOpenScreeningTab;
+  const DailyAndMoodHubScreen({super.key, this.onOpenScreeningTab});
 
   @override
   ConsumerState<DailyAndMoodHubScreen> createState() =>
@@ -165,12 +168,14 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = ref.watch(mindCheckProvider);
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     const moodOptions = [
-      {'label': '🌟 Rất tích cực', 'level': 5},
-      {'label': '😊 Ổn định', 'level': 4},
-      {'label': '😐 Hơi mệt', 'level': 3},
-      {'label': '😟 Lo lắng', 'level': 2},
-      {'label': '😔 Căng thẳng', 'level': 1},
+      {'label': '🌟 Rất tích cực', 'short': 'Rất vui', 'level': 5},
+      {'label': '😊 Ổn định', 'short': 'Ổn định', 'level': 4},
+      {'label': '😐 Hơi mệt', 'short': 'Hơi mệt', 'level': 3},
+      {'label': '😟 Lo lắng', 'short': 'Lo lắng', 'level': 2},
+      {'label': '😔 Căng thẳng', 'short': 'Áp lực', 'level': 1},
     ];
 
     final completedCount = appState.dailyActivities
@@ -188,349 +193,551 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 800),
-        child: ListView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(16),
-          children: [
-          const BreathingCircleGuide(),
-          if (appState.moodEntries.isNotEmpty) ...[
-            MoodTrendLineChart(
-              points: appState.moodEntries
-                  .map((e) => MoodTrendPoint(date: e.recordedAt, level: e.moodLevel))
-                  .toList(),
-            ),
-            const SizedBox(height: 14),
-          ],
-            // Header nhịp sống & Streak
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.healingTeal, Color(0xFF399E96)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Header chào nhẹ nhàng tông Pastel Mint & Kem sữa + Chuỗi check-in
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: isDark
+                        ? const [Color(0xFF1A3535), Color(0xFF17272C)]
+                        : const [AppColors.healingTealSoft, Color(0xFFF7F4EC)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF284D4C)
+                        : const Color(0xFFD0F0E7),
+                  ),
+                  boxShadow: AppShadows.softCard(isDark: isDark),
                 ),
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Nhịp cảm xúc hằng ngày',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Đã ghi nhận ${appState.moodEntries.length} lần check-in • Hoàn thành $completedCount/${appState.dailyActivities.length} bài CBT',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          '🔥 $streakDays ngày',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const Text(
-                          'Chuỗi check-in',
-                          style: TextStyle(color: Colors.white70, fontSize: 10.5),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Card Check-in nhanh
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    const Text(
-                      'Check-in cảm xúc hôm nay',
-                      style: TextStyle(
-                        fontSize: 17.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.slateText,
+                    RuriStickerView.byId('tuoi_cay', size: 48, radius: 14),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Nhịp cảm xúc hằng ngày',
+                            style: TextStyle(
+                              color: cs.onSurface,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${appState.moodEntries.length} check-in • $completedCount/${appState.dailyActivities.length} bài tập CBT',
+                            style: TextStyle(
+                              color: cs.onSurfaceVariant,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Dành 5 giây lắng nghe cảm xúc hiện tại của chính mình.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.portalMutedText,
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: moodOptions.map((item) {
-                        final label = item['label'] as String;
-                        final level = item['level'] as int;
-                        return ChoiceChip(
-                          label: Text(label),
-                          selected: _selectedMood == label,
-                          onSelected: (_) => setState(() {
-                            _selectedMood = label;
-                            _selectedMoodLevel = level;
-                          }),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _moodNoteCtrl,
-                      decoration: const InputDecoration(
-                        labelText:
-                            'Ghi chú thêm về điều bạn đang nghĩ (tùy chọn)',
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF3A281E)
+                            : AppColors.healingPeachSoft,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF664431)
+                              : const Color(0xFFFCD9C6),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: _selectedMood == null
-                          ? null
-                          : () {
-                              ref
-                                  .read(mindCheckProvider.notifier)
-                                  .addMoodEntry(
-                                    _selectedMood!,
-                                    _selectedMoodLevel,
-                                    _moodNoteCtrl.text,
-                                  );
-                              _moodNoteCtrl.clear();
-                              setState(() => _selectedMood = null);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Đã lưu trạng thái cảm xúc vào nhật ký của bạn.',
-                                  ),
-                                ),
-                              );
-                            },
-                      icon: const Icon(Icons.favorite_border_rounded),
-                      label: const Text('Lưu vào Nhật ký cảm xúc'),
+                      child: Column(
+                        children: [
+                          Text(
+                            '🔥 $streakDays ngày',
+                            style: TextStyle(
+                              color: isDark
+                                  ? const Color(0xFFFFBFA3)
+                                  : const Color(0xFFC45B33),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            'Chuỗi đều đặn',
+                            style: TextStyle(
+                              color: isDark
+                                  ? const Color(0xFFD8A893)
+                                  : const Color(0xFF9C593F),
+                              fontSize: 9.8,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
-            const Text(
-              'Hoạt động đồng hành & Bài tập tự hỗ trợ CBT',
-              style: TextStyle(
-                fontSize: 17.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.slateText,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ...appState.dailyActivities.map(
-              (act) => Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              act.title,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15.5,
-                                color: AppColors.slateText,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Chip(
-                            visualDensity: VisualDensity.compact,
-                            backgroundColor: act.status == 'completed'
-                                ? AppColors.riskLowBg
-                                : AppColors.healingTealSoft,
-                            label: Text(
-                              act.status == 'completed'
-                                  ? 'Đã hoàn thành'
-                                  : (act.status == 'skipped'
-                                      ? 'Đã bỏ qua'
-                                      : act.duration),
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ...act.steps.map(
-                        (s) => Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            '• $s',
-                            style: const TextStyle(
-                              fontSize: 13.2,
-                              color: AppColors.slateText,
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (act.lastPracticeSummary != null) ...[
-                        const SizedBox(height: 8),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.riskLowBg,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '✓ Lần thực hành gần nhất: ${act.lastPracticeSummary}',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.healingTeal,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          FilledButton.icon(
-                            onPressed: () => _openInteractiveActivityModal(act),
-                            icon:
-                                const Icon(Icons.play_arrow_rounded, size: 18),
-                            label: Text(_interactiveButtonLabel(act.activityId)),
-                          ),
-                          OutlinedButton(
-                            onPressed: () => ref
-                                .read(mindCheckProvider.notifier)
-                                .updateActivityStatus(
-                                  act.activityId,
-                                  'completed',
-                                  practiceSummary:
-                                      'Hoàn thành nhanh ${act.title}',
-                                ),
-                            child: const Text('Đánh dấu hoàn thành'),
-                          ),
-                          TextButton(
-                            onPressed: () => ref
-                                .read(mindCheckProvider.notifier)
-                                .updateActivityStatus(
-                                  act.activityId,
-                                  'skipped',
-                                ),
-                            child: const Text('Bỏ qua hôm nay'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (appState.activityPracticeLogs.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              // 2. Card Check-in nhanh 1 chạm bằng 5 biểu cảm Rù Rì dễ thương
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Lịch sử thực hành Thử thách & CBT gần đây',
+                      Text(
+                        'Check-in cảm xúc hôm nay',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 16.5,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.slateText,
+                          color: cs.onSurface,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      ...appState.activityPracticeLogs.take(5).map(
-                            (log) => Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.task_alt_rounded,
-                                    size: 16,
-                                    color: AppColors.riskLow,
+                      const SizedBox(height: 3),
+                      Text(
+                        'Chạm vào biểu cảm Rù Rì giống tâm trạng của bạn lúc này nhất nhé.',
+                        style: TextStyle(
+                          fontSize: 12.4,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final compact = c.maxWidth < 360;
+                          return Row(
+                            children: [
+                              for (int i = 0; i < moodOptions.length; i++) ...[
+                                if (i > 0) SizedBox(width: compact ? 5 : 8),
+                                Expanded(
+                                  child: Builder(
+                                    builder: (context) {
+                                      final item = moodOptions[i];
+                                      final label = item['label'] as String;
+                                      final shortLabel =
+                                          item['short'] as String;
+                                      final level = item['level'] as int;
+                                      final selected = _selectedMood == label;
+                                      return InkWell(
+                                        borderRadius: BorderRadius.circular(18),
+                                        onTap: () => setState(() {
+                                          _selectedMood = label;
+                                          _selectedMoodLevel = level;
+                                        }),
+                                        child: AnimatedContainer(
+                                          duration:
+                                              const Duration(milliseconds: 180),
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: compact ? 3 : 6,
+                                            vertical: 9,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: selected
+                                                ? (isDark
+                                                    ? const Color(0xFF1F3E3B)
+                                                    : AppColors.healingTealSoft)
+                                                : (isDark
+                                                    ? const Color(0xFF1B2B30)
+                                                    : AppColors.healingCanvas),
+                                            borderRadius:
+                                                BorderRadius.circular(18),
+                                            border: Border.all(
+                                              color: selected
+                                                  ? cs.primary
+                                                  : (isDark
+                                                      ? const Color(0xFF283E45)
+                                                      : AppColors
+                                                          .healingBorder),
+                                              width: selected ? 1.6 : 1,
+                                            ),
+                                          ),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              RuriStickerView(
+                                                sticker: RuriStickerCatalog
+                                                    .forMoodLevel(level),
+                                                size: compact ? 36 : 42,
+                                                radius: 12,
+                                              ),
+                                              const SizedBox(height: 5),
+                                              Text(
+                                                shortLabel,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                textAlign: TextAlign.center,
+                                                style: TextStyle(
+                                                  fontSize:
+                                                      compact ? 10.5 : 11.2,
+                                                  fontWeight: selected
+                                                      ? FontWeight.w800
+                                                      : FontWeight.w600,
+                                                  color: selected
+                                                      ? cs.primary
+                                                      : cs.onSurface,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      log,
-                                      style: const TextStyle(fontSize: 13),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                      if (_selectedMood != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF1C3535)
+                                : AppColors.healingMintMist,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF2B504F)
+                                  : const Color(0xFFD0F0E7),
                             ),
                           ),
+                          child: Row(
+                            children: [
+                              RuriStickerView(
+                                sticker: RuriStickerCatalog.forMoodLevel(
+                                  _selectedMoodLevel,
+                                ),
+                                size: 32,
+                                radius: 10,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Rù Rì đồng hành cùng cảm xúc "$_selectedMood" của bạn hôm nay.',
+                                  style: TextStyle(
+                                    fontSize: 12.2,
+                                    fontWeight: FontWeight.w600,
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _moodNoteCtrl,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          labelText:
+                              'Ghi chú thêm về điều bạn đang nghĩ (tùy chọn)',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _selectedMood == null
+                              ? null
+                              : () {
+                                  ref
+                                      .read(mindCheckProvider.notifier)
+                                      .addMoodEntry(
+                                        _selectedMood!,
+                                        _selectedMoodLevel,
+                                        _moodNoteCtrl.text,
+                                      );
+                                  _moodNoteCtrl.clear();
+                                  setState(() => _selectedMood = null);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Đã lưu trạng thái cảm xúc vào nhật ký của bạn.',
+                                      ),
+                                    ),
+                                  );
+                                },
+                          icon: const Icon(Icons.favorite_rounded, size: 18),
+                          label: const Text('Lưu vào Nhật ký cảm xúc'),
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-            ],
-            const SizedBox(height: 8),
 
-            // Nhật ký cảm xúc & Tổng kết tuần
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Nhật ký cảm xúc & Tổng kết tuần của bạn',
-                      style: TextStyle(
-                        fontSize: 17.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.slateText,
-                      ),
+              if (appState.moodEntries.isNotEmpty) ...[
+                MoodTrendLineChart(
+                  points: appState.moodEntries
+                      .map((e) =>
+                          MoodTrendPoint(date: e.recordedAt, level: e.moodLevel))
+                      .toList(),
+                ),
+                const SizedBox(height: 6),
+              ],
+
+              // 3. Thở nhẹ nhàng & Bài tập CBT
+              const BreathingCircleGuide(),
+              const SizedBox(height: 6),
+
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10, left: 2),
+                child: Text(
+                  'Hoạt động đồng hành & Bài tập tự hỗ trợ CBT',
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: cs.onSurface,
+                  ),
+                ),
+              ),
+              ...appState.dailyActivities.map(
+                (act) => Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                act.title,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                  color: cs.onSurface,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: act.status == 'completed'
+                                    ? AppColors.riskLowBg
+                                    : (isDark
+                                        ? const Color(0xFF1F3E3B)
+                                        : AppColors.healingTealSoft),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                act.status == 'completed'
+                                    ? 'Đã hoàn thành'
+                                    : (act.status == 'skipped'
+                                        ? 'Đã bỏ qua'
+                                        : act.duration),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: act.status == 'completed'
+                                      ? AppColors.riskLow
+                                      : cs.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ...act.steps.map(
+                          (s) => Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              '• $s',
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.4,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (act.lastPracticeSummary != null) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF19352E)
+                                  : AppColors.riskLowBg,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              '✓ Lần thực hành gần nhất: ${act.lastPracticeSummary}',
+                              style: const TextStyle(
+                                fontSize: 12.2,
+                                color: AppColors.healingTeal,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton.icon(
+                              onPressed: () =>
+                                  _openInteractiveActivityModal(act),
+                              icon: const Icon(Icons.play_arrow_rounded,
+                                  size: 18),
+                              label:
+                                  Text(_interactiveButtonLabel(act.activityId)),
+                            ),
+                            OutlinedButton(
+                              onPressed: () => ref
+                                  .read(mindCheckProvider.notifier)
+                                  .updateActivityStatus(
+                                    act.activityId,
+                                    'completed',
+                                    practiceSummary:
+                                        'Hoàn thành nhanh ${act.title}',
+                                  ),
+                              child: const Text('Đánh dấu hoàn thành'),
+                            ),
+                            TextButton(
+                              onPressed: () => ref
+                                  .read(mindCheckProvider.notifier)
+                                  .updateActivityStatus(
+                                    act.activityId,
+                                    'skipped',
+                                  ),
+                              child: const Text('Bỏ qua hôm nay'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    if (appState.moodEntries.isEmpty)
-                      const Text(
-                        'Chưa có dữ liệu check-in trong tuần này. Hãy chọn một biểu tượng cảm xúc ở phía trên để bắt đầu theo dõi nhé.',
-                        style: TextStyle(color: AppColors.portalMutedText),
-                      )
-                    else ...[
+                  ),
+                ),
+              ),
+              if (appState.activityPracticeLogs.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Lịch sử thực hành Thử thách & CBT gần đây',
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        ...appState.activityPracticeLogs.take(5).map(
+                              (log) => Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.task_alt_rounded,
+                                      size: 16,
+                                      color: AppColors.riskLow,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        log,
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+
+              // 4. Nhật ký cảm xúc & Tổng kết tuần
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Nhật ký cảm xúc & Tổng kết tuần của bạn',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (appState.moodEntries.isEmpty)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF1B2B30)
+                                : AppColors.healingCanvas,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF283E45)
+                                  : AppColors.healingBorder,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              RuriStickerView.byId(
+                                'choi_cuon_len',
+                                size: 54,
+                                radius: 14,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Chưa có dữ liệu check-in trong tuần này. Hãy chọn một biểu tượng cảm xúc ở phía trên để bắt đầu theo dõi nhé.',
+                                  style: TextStyle(
+                                    color: cs.onSurfaceVariant,
+                                    fontSize: 13,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else ...[
                       if (appState.moodEntries.length < 3)
                         Container(
                           padding: const EdgeInsets.all(14),
@@ -706,9 +913,10 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                       }).map(
                         (e) => ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: CircleAvatar(
-                            backgroundColor: AppColors.healingTealSoft,
-                            child: Text(e.moodChoice.characters.first),
+                          leading: RuriStickerView(
+                            sticker: RuriStickerCatalog.forMoodLevel(e.moodLevel),
+                            size: 38,
+                            radius: 12,
                           ),
                           title: Text(
                             e.moodChoice,
@@ -733,7 +941,16 @@ class _DailyAndMoodHubScreenState extends ConsumerState<DailyAndMoodHubScreen> {
                 ),
               ),
             ),
-          ],
+            const SizedBox(height: 10),
+            PassiveMoodRhythmCard(
+              assessment: appState.passiveAssessment,
+              onStartStandardScreening: widget.onOpenScreeningTab,
+              onRefresh: () => ref
+                  .read(mindCheckProvider.notifier)
+                  .refreshPassiveAssessment(),
+            ),
+            ],
+          ),
         ),
       ),
     );

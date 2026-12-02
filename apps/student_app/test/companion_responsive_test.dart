@@ -125,7 +125,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // 1. Cổng đăng nhập chung UnifiedLoginScreen không tràn giao diện ở mọi màn hình
-        expect(find.textContaining('MindCheck Campus'), findsWidgets);
+        expect(find.textContaining('Rù Rì'), findsWidgets);
         expect(find.text('Hỗ trợ khẩn cấp 115 / 111'), findsOneWidget);
 
         // 2. Vào không gian Sinh viên (Mobile-first Warm & Healing)
@@ -201,7 +201,7 @@ void main() {
             .read(mindCheckProvider.notifier)
             .loginStaffMember('ctsv_01', 'MindCheck@2026');
         await tester.pumpAndSettle();
-        expect(find.textContaining('MindCheck Portal'), findsOneWidget);
+        expect(find.textContaining('Rù Rì Portal'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         container.dispose();
@@ -230,6 +230,122 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Mình đang lo thi cuối kỳ'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Student Cute & Minimal UI: Menu chế độ chat gọn gàng, Check-in 5 biểu cảm Rù Rì, Cài đặt đóng/mở và Chế độ Tối mượt mà',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(mindCheckProvider.notifier).startAnonymousSession();
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MindCheckCampusApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Header tối giản có nút SOS & không còn nút Đăng xuất trên AppBar
+      expect(find.text('SOS'), findsOneWidget);
+      expect(find.byTooltip('Đăng xuất'), findsNothing);
+
+      // 2. Mở bảng chọn chế độ Chat gọn gàng từ thanh pill và chuyển sang Học tập
+      expect(find.text('Đa năng'), findsOneWidget);
+      await tester.tap(find.text('Đa năng'));
+      await tester.pumpAndSettle();
+      expect(find.text('Học tập'), findsOneWidget);
+      await tester.tap(find.text('Học tập'));
+      await tester.pumpAndSettle();
+      expect(container.read(mindCheckProvider).chatMode, 'study');
+
+      // 3. Tab Cảm xúc: chọn nhanh biểu cảm Rù Rì & lưu nhật ký
+      await tester.tap(find.text('Cảm xúc'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ổn định'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu vào Nhật ký cảm xúc'));
+      await tester.pumpAndSettle();
+      expect(container.read(mindCheckProvider).moodEntries.length, 1);
+
+      // 4. Tab Cài đặt: mở mục Giao diện & chuyển sang Dark Mode không lỗi
+      await tester.tap(find.text('Cài đặt'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Giao diện & Lời nhắc đồng hành'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Giao diện & Lời nhắc đồng hành'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tối'));
+      await tester.pumpAndSettle();
+      expect(container.read(mindCheckProvider).themeMode, ThemeMode.dark);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'School Portal SaaS UI: Sidebar sáng, Chuyển Sáng/Tối trên thanh công cụ, Quản lý Tài khoản ưu tiên đầu trang Admin & Ma trận RBAC đóng/mở',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(mindCheckProvider.notifier);
+      notifier.toggleOfflineSimulation(true);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MindCheckCampusApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Đăng nhập Admin -> thấy ngay Danh sách Tài khoản lên đầu & Ma trận RBAC đang thu gọn
+      await notifier.loginStaffMember('admin_01', 'MindCheck@2026');
+      await tester.pumpAndSettle();
+      expect(find.text('Danh sách Tài khoản Cán bộ & Chuyên viên'), findsOneWidget);
+      expect(
+        find.text('Ma trận Phân quyền Vai trò & Bảo vệ Dữ liệu (RBAC)'),
+        findsOneWidget,
+      );
+      expect(find.text('Chat AI & Sàng lọc cá nhân'), findsNothing);
+
+      // Mở rộng Ma trận RBAC khi cần xem
+      final rbacTileFinder = find.text(
+        'Ma trận Phân quyền Vai trò & Bảo vệ Dữ liệu (RBAC)',
+      );
+      await tester.ensureVisible(rbacTileFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(rbacTileFinder);
+      await tester.pumpAndSettle();
+      expect(find.text('Chat AI & Sàng lọc cá nhân'), findsOneWidget);
+
+      // 2. Bật chế độ Tối ngay từ nút trên thanh công cụ Cổng Nhà trường
+      await tester.tap(find.byTooltip('Chuyển sang giao diện Tối'));
+      await tester.pumpAndSettle();
+      expect(container.read(mindCheckProvider).themeMode, ThemeMode.dark);
+
+      // 3. Chuyển sang Chuyên viên & Phòng QLSV trong chế độ Tối không lỗi giao diện
+      await notifier.loginStaffMember('counselor_01', 'MindCheck@2026');
+      await tester.pumpAndSettle();
+      expect(find.text('Hàng đợi Cảnh báo Cần Hỗ trợ Ưu tiên'), findsOneWidget);
+
+      await notifier.loginStaffMember('ctsv_01', 'MindCheck@2026');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Thống kê Sức khỏe Tinh thần Toàn trường'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
     },
   );
 }

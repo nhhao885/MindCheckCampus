@@ -9,7 +9,7 @@ extension MindCheckApiV3 on MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.post(
@@ -31,7 +31,7 @@ extension MindCheckApiV3 on MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.put(
@@ -65,7 +65,7 @@ extension MindCheckApiV3 on MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.post(
@@ -101,7 +101,7 @@ extension MindCheckApiV3 on MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final headers = <String, String>{
@@ -139,7 +139,7 @@ extension MindCheckApiV3 on MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final headers = <String, String>{
@@ -170,7 +170,7 @@ extension MindCheckApiV3 on MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.get(
@@ -197,7 +197,7 @@ extension MindCheckApiV3 on MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.get(
@@ -230,6 +230,8 @@ extension MindCheckApiV3 on MindCheckApiService {
             );
           }
           if (aiReply.isNotEmpty) {
+            final rawSp = m['schedule_proposals'] as List<dynamic>? ?? const [];
+            final rawSn = m['soft_nudge'];
             result.add(
               ChatMessageModel(
                 messageId: '${msgId}_a',
@@ -239,6 +241,16 @@ extension MindCheckApiV3 on MindCheckApiService {
                 state: 'delivered',
                 quickReplies: qrRaw.map((e) => e.toString()).toList(),
                 suggestedAction: m['suggested_action']?.toString(),
+                scheduleProposals: rawSp
+                    .whereType<Map>()
+                    .map((e) => ScheduleProposalModel.fromJson(ApiJsonMap.from(e)))
+                    .toList(),
+                crisisTriggered: m['crisis_triggered'] == true,
+                softNudge: rawSn is Map
+                    ? SoftNudgeModel.fromJson(ApiJsonMap.from(rawSn))
+                    : null,
+                latencyMs: (m['latency_ms'] as num?)?.toDouble(),
+                llmProviderUsed: m['llm_provider_used']?.toString(),
                 providerBadge: m['provider_badge']?.toString() ?? 'MindCheck • Đồng hành',
                 createdAt: created.add(const Duration(seconds: 2)),
               ),

@@ -134,7 +134,7 @@ extension MindCheckNotifierV3 on MindCheckNotifier {
         success: true,
         role: ActorRole.student,
         message: onboardingDone
-            ? 'Chào mừng bạn quay lại MindCheck Campus!'
+            ? 'Chào mừng bạn quay lại Rù Rì!'
             : 'Đăng nhập thành công. Hãy hoàn tất thiết lập quyền riêng tư để bắt đầu.',
       );
     }
@@ -489,6 +489,12 @@ extension MindCheckNotifierV3 on MindCheckNotifier {
         screeningHistory: const [],
         bookings: const [],
         crisisAlerts: const [],
+        upcomingScheduleEvents: const [],
+        calendarStatus: const CalendarStatusModel(),
+        clearPassiveAssessment: true,
+        clearCheckinGreeting: true,
+        activeCrisisBanner: false,
+        clearActiveCrisisAlert: true,
         chatSessions: [
           ChatSessionModel(
             sessionId: freshSessionId,
@@ -503,7 +509,7 @@ extension MindCheckNotifierV3 on MindCheckNotifier {
             sessionId: freshSessionId,
             role: 'assistant',
             text:
-                'Chào bạn! Mình là MindCheck — bạn có thể hỏi mình bất cứ chủ đề nào (học tập, lập trình, đời sống, giải trí) hoặc chia sẻ tâm sự hằng ngày nhé!',
+                'Chào bạn! Mình là Rù Rì — bạn có thể hỏi mình bất cứ chủ đề nào (học tập, lập trình, đời sống, giải trí) hoặc chia sẻ tâm sự hằng ngày nhé!',
             quickReplies: const [
               'Giúp mình lên kế hoạch học tập tuần này',
               'Mình muốn tâm sự chuyện cá nhân',

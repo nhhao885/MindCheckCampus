@@ -1,0 +1,139 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: #1b1b1b;
+  --paper: #fcfbf7;
+  --sticker-rim: #ffffff;
+  --cursor-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M5 3L23 12.5L14.2 15.2L10.8 24L5 3Z' fill='%23ffe680' stroke='%231b1b1b' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3, auto;
+  --cursor-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M6 4L23 13L14.8 15.6L11.5 24L6 4Z' fill='%23ffc0d6' stroke='%231b1b1b' stroke-width='2.4' stroke-linejoin='round'/%3E%3Ccircle cx='23' cy='7' r='2.5' fill='%23a8dcff' stroke='%231b1b1b' stroke-width='1.6'/%3E%3C/svg%3E") 5 4, pointer;
+}
+
+.dark {
+  --ink: #f4f1ea;
+  --paper: #131722;
+  --sticker-rim: #fff4dc;
+}
+
+html {
+  scroll-behavior: smooth;
+  cursor: var(--cursor-arrow);
+}
+
+a,
+button,
+[role='button'],
+summary {
+  cursor: var(--cursor-pointer);
+}
+
+body {
+  font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+.font-hand {
+  font-family: 'Itim', 'Quicksand', ui-rounded, system-ui, sans-serif;
+}
+
+@layer components {
+  /* Viền sticker cắt rời kiểu Memodory */
+  .sticker-card {
+    border: 2.5px solid #1b1b1b;
+    box-shadow:
+      0 0 0 4px var(--sticker-rim),
+      0 10px 24px -10px rgba(27, 27, 27, 0.16);
+  }
+
+  .dark .sticker-card {
+    box-shadow:
+      0 0 0 3.5px #fff4dc,
+      0 14px 30px -10px rgba(0, 0, 0, 0.55);
+  }
+
+  .sticker-pill {
+    border: 2.5px solid #1b1b1b;
+    box-shadow: 0 0 0 3px var(--sticker-rim);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+  }
+
+  .dark .sticker-pill {
+    box-shadow: 0 0 0 3px #fff4dc;
+  }
+
+  .sticker-pill:hover {
+    transform: translateY(-2px) rotate(-1deg);
+  }
+
+  .sticker-pill:active {
+    transform: translateY(1px) scale(0.97);
+  }
+
+  /* Hiệu ứng viền sticker bao quanh GIF mèo Rù Rì */
+  .ruri-cutout {
+    filter:
+      drop-shadow(2px 0 0 #1b1b1b)
+      drop-shadow(-2px 0 0 #1b1b1b)
+      drop-shadow(0 2px 0 #1b1b1b)
+      drop-shadow(0 -2px 0 #1b1b1b)
+      drop-shadow(3px 3px 0 var(--sticker-rim))
+      drop-shadow(-3px -3px 0 var(--sticker-rim))
+      drop-shadow(3px -3px 0 var(--sticker-rim))
+      drop-shadow(-3px 3px 0 var(--sticker-rim));
+  }
+
+  /* Giấy kẻ ngang sổ tay Rù Rì */
+  .notebook-paper {
+    background-color: #fffdf4;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      rgba(40, 157, 143, 0.18) 31px,
+      rgba(40, 157, 143, 0.18) 32px
+    );
+  }
+
+  /* Gạch chân lượn sóng vẽ tay */
+  .wavy-link {
+    text-decoration-line: underline;
+    text-decoration-style: wavy;
+    text-decoration-color: #ff9f45;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+
+  /* Bút dạ quang tô chữ */
+  .marker-butter {
+    background: linear-gradient(104deg, rgba(255, 230, 128, 0) 0.9%, #ffe680 2.4%, rgba(255, 230, 128, 0.85) 96%, rgba(255, 230, 128, 0) 98%);
+    padding: 0 0.35em;
+    border-radius: 0.4em;
+    color: #1b1b1b;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .marker-mint {
+    background: linear-gradient(104deg, rgba(201, 242, 227, 0) 0.9%, #c9f2e3 2.4%, rgba(201, 242, 227, 0.9) 96%, rgba(201, 242, 227, 0) 98%);
+    padding: 0 0.35em;
+    border-radius: 0.4em;
+    color: #1b1b1b;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

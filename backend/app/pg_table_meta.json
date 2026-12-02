@@ -29,6 +29,18 @@
       "slot_id"
     ]
   },
+  "calendar_integrations": {
+    "schema": "identity_vault",
+    "pk": [
+      "user_id"
+    ]
+  },
+  "student_schedule_events": {
+    "schema": "identity_vault",
+    "pk": [
+      "event_id"
+    ]
+  },
   "guest_sessions": {
     "schema": "anon_clinical",
     "pk": [
@@ -81,6 +93,12 @@
     "schema": "anon_clinical",
     "pk": [
       "session_id"
+    ]
+  },
+  "passive_mood_assessments": {
+    "schema": "anon_clinical",
+    "pk": [
+      "assessment_id"
     ]
   },
   "knowledge_articles": {

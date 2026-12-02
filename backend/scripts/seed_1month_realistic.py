@@ -1,8 +1,9 @@
 import hashlib
 import json
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
@@ -10,6 +11,8 @@ if str(BACKEND_DIR) not in sys.path:
 
 from app import main as app_main
 from app.db_postgres import get_pg_pool, init_postgres_schemas
+
+VN_TZ = timezone(timedelta(hours=7))
 
 
 def compute_password_hash(raw_pw: str) -> str:
@@ -20,16 +23,19 @@ def compute_password_hash(raw_pw: str) -> str:
                 return str(fn(raw_pw))
             except Exception:
                 pass
-    for attr in dir(app_main):
-        low = attr.lower()
-        if "hash" in low and "pass" in low:
-            fn = getattr(app_main, attr, None)
-            if callable(fn):
-                try:
-                    return str(fn(raw_pw))
-                except Exception:
-                    pass
     return hashlib.sha256(raw_pw.encode("utf-8")).hexdigest()
+
+
+def build_gcal_deeplink(title: str, start_dt: datetime, end_dt: datetime, details: str) -> str:
+    s_utc = start_dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    e_utc = end_dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return (
+        "https://calendar.google.com/calendar/render?action=TEMPLATE"
+        f"&text={quote(title)}"
+        f"&dates={s_utc}/{e_utc}"
+        f"&details={quote(details)}"
+        "&ctz=Asia/Ho_Chi_Minh"
+    )
 
 
 def load_schema_columns(cur):
@@ -55,11 +61,12 @@ def load_schema_columns(cur):
     return meta
 
 
-def safe_insert(cur, col_meta, schema: str, table: str, values: dict):
+def safe_insert(cur, col_meta, schema: str, table: str, values: dict, upsert_pk: str = ""):
     cols_info = col_meta.get((schema, table))
     if not cols_info:
         return
     cols = []
+    raw_names = []
     params = []
     for c in cols_info:
         name = c["name"]
@@ -76,6 +83,7 @@ def safe_insert(cur, col_meta, schema: str, table: str, values: dict):
             elif isinstance(val, int) and "bool" in ctype:
                 val = bool(val)
             cols.append(f'"{name}"')
+            raw_names.append(name)
             params.append(val)
         elif not c["nullable"] and not default:
             if any(k in ctype for k in ("int", "double", "numeric", "real")):
@@ -89,18 +97,31 @@ def safe_insert(cur, col_meta, schema: str, table: str, values: dict):
             else:
                 fallback = ""
             cols.append(f'"{name}"')
+            raw_names.append(name)
             params.append(fallback)
     if not cols:
         return
     ph = ", ".join(["%s"] * len(cols))
-    sql = f'INSERT INTO {schema}."{table}" ({", ".join(cols)}) VALUES ({ph}) ON CONFLICT DO NOTHING'
+    if upsert_pk and upsert_pk in raw_names:
+        update_cols = [f'"{n}" = EXCLUDED."{n}"' for n in raw_names if n != upsert_pk]
+        conflict_sql = (
+            f'ON CONFLICT ("{upsert_pk}") DO UPDATE SET {", ".join(update_cols)}'
+            if update_cols
+            else "ON CONFLICT DO NOTHING"
+        )
+    else:
+        conflict_sql = "ON CONFLICT DO NOTHING"
+    sql = f'INSERT INTO {schema}."{table}" ({", ".join(cols)}) VALUES ({ph}) {conflict_sql}'
     cur.execute(sql, params)
 
 
 def main():
+    reset_requested = "--reset" in sys.argv
     init_postgres_schemas()
     pw_hash = compute_password_hash("MindCheck@2026")
-    base_day = datetime(2026, 10, 21, 8, 30, 0)
+
+    now_vn = datetime.now(VN_TZ).replace(second=0, microsecond=0)
+    base_day = (now_vn - timedelta(days=30)).replace(hour=8, minute=30, tzinfo=None)
 
     def ts(day_offset: int, hour: int = 9, minute: int = 15) -> str:
         dt = base_day + timedelta(days=day_offset)
@@ -108,29 +129,30 @@ def main():
         return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     students = [
-        ("minhanh.cntt@student.ctuet.edu.vn", "Nguyễn Minh Anh", "CNTT", "Năm 2", "stable", "anonymous_code", "", 9, 2, 0, 2, 1),
-        ("hoangnam.cntt@student.ctuet.edu.vn", "Trần Hoàng Nam", "CNTT", "Năm 3", "moderate", "anonymous_code", "", 10, 2, 1, 2, 2),
-        ("khanhlinh.cntt@student.ctuet.edu.vn", "Lê Khánh Linh", "CNTT", "Năm 4", "high", "identified_emergency", "0912345103", 11, 2, 0, 1, 1),
-        ("tuanhuy.cntt@student.ctuet.edu.vn", "Phạm Tuấn Huy", "CNTT", "Năm 1", "stable", "anonymous_code", "", 12, 2, 0, 2, 1),
-        ("quocbao.ktxd@student.ctuet.edu.vn", "Võ Quốc Bảo", "KTXD", "Năm 3", "stable", "anonymous_code", "", 13, 3, 0, 2, 1),
-        ("thanhtung.ktxd@student.ctuet.edu.vn", "Đặng Thanh Tùng", "KTXD", "Năm 2", "moderate", "identified_emergency", "0912345106", 8, 2, 0, 2, 2),
-        ("ngocmai.ktxd@student.ctuet.edu.vn", "Huỳnh Ngọc Mai", "KTXD", "Năm 4", "stable", "anonymous_code", "", 9, 2, 1, 2, 1),
-        ("thaochi.kt@student.ctuet.edu.vn", "Bùi Thảo Chi", "KT", "Năm 2", "high", "anonymous_code", "", 10, 3, 0, 1, 1),
-        ("minhtri.kt@student.ctuet.edu.vn", "Ngô Minh Trí", "KT", "Năm 1", "stable", "anonymous_code", "", 11, 2, 0, 2, 1),
-        ("myduyen.kt@student.ctuet.edu.vn", "Phan Mỹ Duyên", "KT", "Năm 3", "moderate", "identified_emergency", "0912345110", 12, 2, 0, 2, 2),
-        ("giakhanh.qlcn@student.ctuet.edu.vn", "Đỗ Gia Khánh", "QLCN", "Năm 3", "stable", "anonymous_code", "", 13, 2, 0, 2, 1),
-        ("phuongvy.qlcn@student.ctuet.edu.vn", "Lý Phương Vy", "QLCN", "Năm 2", "moderate", "anonymous_code", "", 8, 2, 1, 2, 2),
-        ("anhkhoa.qlcn@student.ctuet.edu.vn", "Dương Anh Khoa", "QLCN", "Năm 4", "stable", "identified_emergency", "0912345113", 9, 2, 0, 2, 1),
-        ("ducmanh.ktck@student.ctuet.edu.vn", "Trịnh Đức Mạnh", "KTCK", "Năm 2", "moderate", "anonymous_code", "", 10, 2, 0, 2, 2),
-        ("tanphat.ktck@student.ctuet.edu.vn", "Mai Tấn Phát", "KTCK", "Năm 1", "stable", "anonymous_code", "", 11, 2, 0, 2, 1),
-        ("huuphuc.ktck@student.ctuet.edu.vn", "Lưu Hữu Phúc", "KTCK", "Năm 3", "high", "identified_emergency", "0912345116", 12, 2, 0, 1, 1),
-        ("baotram.lnn@student.ctuet.edu.vn", "Nguyễn Bảo Trâm", "LNN", "Năm 2", "stable", "anonymous_code", "", 13, 3, 1, 2, 1),
-        ("thuytrang.lnn@student.ctuet.edu.vn", "Cao Thùy Trang", "LNN", "Năm 4", "moderate", "identified_emergency", "0912345118", 8, 2, 0, 2, 2),
-        ("kimngan.cnshtp@student.ctuet.edu.vn", "Vũ Kim Ngân", "CNSHTP", "Năm 1", "stable", "anonymous_code", "", 9, 3, 0, 2, 1),
-        ("nhathao.cnshtp@student.ctuet.edu.vn", "Tô Nhật Hào", "CNSHTP", "Năm 3", "stable", "anonymous_code", "", 10, 2, 0, 2, 1),
+        ("minhanh.cntt@student.ctuet.edu.vn", "Nguyễn Minh Anh", "CNTT", "Nam_2", "stable", "anonymous_code", "", 9, 2, 0, 2, 1),
+        ("hoangnam.cntt@student.ctuet.edu.vn", "Trần Hoàng Nam", "CNTT", "Nam_3", "moderate", "anonymous_code", "", 10, 2, 1, 2, 2),
+        ("khanhlinh.cntt@student.ctuet.edu.vn", "Lê Khánh Linh", "CNTT", "Nam_4", "high", "identified_emergency", "0912345103", 11, 2, 0, 1, 1),
+        ("tuanhuy.cntt@student.ctuet.edu.vn", "Phạm Tuấn Huy", "CNTT", "Nam_1", "stable", "anonymous_code", "", 12, 2, 0, 2, 1),
+        ("quocbao.ktxd@student.ctuet.edu.vn", "Võ Quốc Bảo", "KTXD", "Nam_3", "stable", "anonymous_code", "", 13, 3, 0, 2, 1),
+        ("thanhtung.ktxd@student.ctuet.edu.vn", "Đặng Thanh Tùng", "KTXD", "Nam_2", "moderate", "identified_emergency", "0912345106", 8, 2, 0, 2, 2),
+        ("ngocmai.ktxd@student.ctuet.edu.vn", "Huỳnh Ngọc Mai", "KTXD", "Nam_4", "stable", "anonymous_code", "", 9, 2, 1, 2, 1),
+        ("thaochi.kt@student.ctuet.edu.vn", "Bùi Thảo Chi", "KT", "Nam_2", "high", "anonymous_code", "", 10, 3, 0, 1, 1),
+        ("minhtri.kt@student.ctuet.edu.vn", "Ngô Minh Trí", "KT", "Nam_1", "stable", "anonymous_code", "", 11, 2, 0, 2, 1),
+        ("myduyen.kt@student.ctuet.edu.vn", "Phan Mỹ Duyên", "KT", "Nam_3", "moderate", "identified_emergency", "0912345110", 12, 2, 0, 2, 2),
+        ("giakhanh.qlcn@student.ctuet.edu.vn", "Đỗ Gia Khánh", "QLCN", "Nam_3", "stable", "anonymous_code", "", 13, 2, 0, 2, 1),
+        ("phuongvy.qlcn@student.ctuet.edu.vn", "Lý Phương Vy", "QLCN", "Nam_2", "moderate", "anonymous_code", "", 8, 2, 1, 2, 2),
+        ("anhkhoa.qlcn@student.ctuet.edu.vn", "Dương Anh Khoa", "QLCN", "Nam_4", "stable", "identified_emergency", "0912345113", 9, 2, 0, 2, 1),
+        ("ducmanh.ktck@student.ctuet.edu.vn", "Trịnh Đức Mạnh", "KTCK", "Nam_2", "moderate", "anonymous_code", "", 10, 2, 0, 2, 2),
+        ("tanphat.ktck@student.ctuet.edu.vn", "Mai Tấn Phát", "KTCK", "Nam_1", "stable", "anonymous_code", "", 11, 2, 0, 2, 1),
+        ("huuphuc.ktck@student.ctuet.edu.vn", "Lưu Hữu Phúc", "KTCK", "Nam_3", "high", "identified_emergency", "0912345116", 12, 2, 0, 1, 1),
+        ("baotram.lnn@student.ctuet.edu.vn", "Nguyễn Bảo Trâm", "LNN", "Nam_2", "stable", "anonymous_code", "", 13, 3, 1, 2, 1),
+        ("thuytrang.lnn@student.ctuet.edu.vn", "Cao Thùy Trang", "LNN", "Nam_4", "moderate", "identified_emergency", "0912345118", 8, 2, 0, 2, 2),
+        ("kimngan.cnshtp@student.ctuet.edu.vn", "Vũ Kim Ngân", "CNSHTP", "Nam_1", "stable", "anonymous_code", "", 9, 3, 0, 2, 1),
+        ("nhathao.cnshtp@student.ctuet.edu.vn", "Tô Nhật Hào", "CNSHTP", "Nam_3", "stable", "anonymous_code", "", 10, 2, 0, 2, 1),
     ]
 
     staffs = [
+        ("ctsv_01", "ctsv", "Chuyên viên Phòng QLSV", "Phòng Quản lý Sinh viên"),
         ("qlsv_01", "ctsv", "ThS. Phạm Minh Tuấn", "Phòng Quản lý Sinh viên"),
         ("qlsv_02", "ctsv", "CN. Lê Thị Hồng Ngọc", "Phòng Quản lý Sinh viên"),
         ("counselor_01", "counselor", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên"),
@@ -139,39 +161,39 @@ def main():
     ]
 
     slots = [
-        ("slot_c1_01", "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Thứ 2 (09:00 - 10:00)", "Trực tiếp tại phòng P.102", "Phòng P.102", 1),
-        ("slot_c1_02", "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Thứ 4 (09:00 - 10:00)", "Trực tiếp tại phòng P.102", "Phòng P.102", 1),
-        ("slot_c1_03", "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Thứ 5 (14:00 - 15:00)", "Trực tiếp tại phòng P.102", "Phòng P.102", 1),
-        ("slot_c1_04", "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Thứ 6 (15:30 - 16:30)", "Trực tuyến (Google Meet)", "Google Meet", 1),
-        ("slot_c2_01", "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Thứ 3 (09:30 - 10:30)", "Trực tiếp tại phòng P.204", "Phòng P.204", 1),
-        ("slot_c2_02", "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Thứ 4 (14:00 - 15:00)", "Trực tiếp tại phòng P.204", "Phòng P.204", 1),
-        ("slot_c2_03", "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Thứ 6 (09:00 - 10:00)", "Trực tuyến (Google Meet)", "Google Meet", 1),
-        ("slot_c2_04", "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Thứ 7 (08:30 - 09:30)", "Trực tuyến (Google Meet)", "Google Meet", 0),
+        ("slot_c1_01", "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên", "Thứ 2 (09:00 - 10:00)", "Trực tiếp tại phòng P.102", 1),
+        ("slot_c1_02", "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên", "Thứ 4 (09:00 - 10:00)", "Trực tiếp tại phòng P.102", 1),
+        ("slot_c1_03", "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên", "Thứ 5 (14:00 - 15:00)", "Trực tiếp tại phòng P.102", 1),
+        ("slot_c1_04", "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên", "Thứ 6 (15:30 - 16:30)", "Trực tuyến (Google Meet)", 1),
+        ("slot_c2_01", "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Tổ Tư vấn Học đường", "Thứ 3 (09:30 - 10:30)", "Trực tiếp tại phòng P.204", 1),
+        ("slot_c2_02", "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Tổ Tư vấn Học đường", "Thứ 4 (14:00 - 15:00)", "Trực tiếp tại phòng P.204", 1),
+        ("slot_c2_03", "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Tổ Tư vấn Học đường", "Thứ 6 (09:00 - 10:00)", "Trực tuyến (Google Meet)", 1),
+        ("slot_c2_04", "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Tổ Tư vấn Học đường", "Thứ 7 (08:30 - 09:30)", "Trực tuyến (Google Meet)", 0),
     ]
 
     bookings = [
-        ("req_2610_01", 3, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "slot_c1_02", "Thứ 4 (09:00 - 10:00)", "Trực tiếp tại phòng P.102", "khanhlinh.cntt@student.ctuet.edu.vn", "completed", "Áp lực đồ án tốt nghiệp và mất ngủ", "Đã tư vấn 45 phút, hẹn tái khám sau 2 tuần", 4),
-        ("req_2610_02", 2, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "slot_c1_03", "Thứ 5 (14:00 - 15:00)", "Trực tiếp tại phòng P.102", "hoangnam.cntt@student.ctuet.edu.vn", "confirmed", "Kỹ năng sắp xếp thời gian học và làm thêm", "Đã xác nhận tại P.102, em đến đúng giờ nhé", 26),
-        ("req_2610_03", 6, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "slot_c1_04", "Thứ 6 (15:30 - 16:30)", "Trực tuyến (Google Meet)", "thanhtung.ktxd@student.ctuet.edu.vn", "pending", "Hay lo âu trước kỳ thi giữa kỳ", "", 27),
-        ("req_2610_04", 16, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "slot_c1_01", "Thứ 2 (09:00 - 10:00)", "Trực tiếp tại phòng P.102", "huuphuc.ktck@student.ctuet.edu.vn", "confirmed", "Cần gặp sớm vì dạo này rất căng thẳng", "Ưu tiên xếp lịch sáng Thứ 2 tại P.102", 28),
-        ("req_2610_05", 1, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "slot_c1_02", "Thứ 4 (09:00 - 10:00)", "Trực tiếp tại phòng P.102", "minhanh.cntt@student.ctuet.edu.vn", "completed", "Tư vấn định hướng học tập năm 2", "Buổi trao đổi tích cực", 16),
-        ("req_2610_06", 14, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "slot_c1_03", "Thứ 5 (14:00 - 15:00)", "Trực tiếp tại phòng P.102", "ducmanh.ktck@student.ctuet.edu.vn", "canceled", "Trùng lịch thực hành nên xin hủy ca này", "", 22),
-        ("req_2610_07", 18, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "slot_c1_04", "Thứ 6 (15:30 - 16:30)", "Trực tuyến (Google Meet)", "thuytrang.lnn@student.ctuet.edu.vn", "pending", "Áp lực chuẩn bị ra trường", "", 29),
-        ("req_2610_08", 8, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "slot_c2_01", "Thứ 3 (09:30 - 10:30)", "Trực tiếp tại phòng P.204", "thaochi.kt@student.ctuet.edu.vn", "completed", "Áp lực gia đình và mất ngủ", "Đã gặp trực tiếp, hướng dẫn kế hoạch nghỉ ngơi", 15),
-        ("req_2610_09", 10, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "slot_c2_02", "Thứ 4 (14:00 - 15:00)", "Trực tiếp tại phòng P.204", "myduyen.kt@student.ctuet.edu.vn", "confirmed", "Khó hòa nhập với lớp mới", "Cô đã xác nhận lịch tại P.204 nhé", 27),
-        ("req_2610_10", 12, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "slot_c2_03", "Thứ 6 (09:00 - 10:00)", "Trực tuyến (Google Meet)", "phuongvy.qlcn@student.ctuet.edu.vn", "pending", "Giảm căng thẳng trước kỳ thi", "", 28),
-        ("req_2610_11", 8, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "slot_c2_02", "Thứ 4 (14:00 - 15:00)", "Trực tiếp tại phòng P.204", "thaochi.kt@student.ctuet.edu.vn", "pending", "Đặt lịch gặp lại lần 2", "", 29),
-        ("req_2610_12", 17, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "slot_c2_01", "Thứ 3 (09:30 - 10:30)", "Trực tiếp tại phòng P.204", "baotram.lnn@student.ctuet.edu.vn", "completed", "Kiểm soát lo âu khi thuyết trình", "Đã hoàn thành buổi hướng dẫn thực hành", 19),
-        ("req_2610_13", 5, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "slot_c2_03", "Thứ 6 (09:00 - 10:00)", "Trực tuyến (Google Meet)", "quocbao.ktxd@student.ctuet.edu.vn", "declined", "Tư vấn kỹ năng quản lý cảm xúc", "Cô có lịch họp đột xuất, mời em chọn ca Thứ 3 tuần tới", 24),
-        ("req_2610_14", 19, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "slot_c2_02", "Thứ 4 (14:00 - 15:00)", "Trực tiếp tại phòng P.204", "kimngan.cnshtp@student.ctuet.edu.vn", "confirmed", "Phương pháp thích nghi năm nhất", "Cô đã xác nhận lịch gặp chiều Thứ 4", 28),
+        ("req_2610_01", 3, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên", "Thứ 4 (09:00 - 10:00)", "Trực tiếp tại phòng P.102", "khanhlinh.cntt@student.ctuet.edu.vn", "completed", "Áp lực đồ án tốt nghiệp và mất ngủ", "Đã tư vấn 45 phút, hẹn tái khám sau 2 tuần", 4),
+        ("req_2610_02", 2, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên", "Thứ 5 (14:00 - 15:00)", "Trực tiếp tại phòng P.102", "hoangnam.cntt@student.ctuet.edu.vn", "confirmed", "Kỹ năng sắp xếp thời gian học và làm thêm", "Đã xác nhận tại P.102, em đến đúng giờ nhé", 26),
+        ("req_2610_03", 6, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên", "Thứ 6 (15:30 - 16:30)", "Trực tuyến (Google Meet)", "thanhtung.ktxd@student.ctuet.edu.vn", "pending", "Hay lo âu trước kỳ thi giữa kỳ", "", 27),
+        ("req_2610_04", 16, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên", "Thứ 2 (09:00 - 10:00)", "Trực tiếp tại phòng P.102", "huuphuc.ktck@student.ctuet.edu.vn", "confirmed", "Cần gặp sớm vì dạo này rất căng thẳng", "Ưu tiên xếp lịch sáng Thứ 2 tại P.102", 28),
+        ("req_2610_05", 1, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên", "Thứ 4 (09:00 - 10:00)", "Trực tiếp tại phòng P.102", "minhanh.cntt@student.ctuet.edu.vn", "completed", "Tư vấn định hướng học tập năm 2", "Buổi trao đổi tích cực", 16),
+        ("req_2610_06", 14, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên", "Thứ 5 (14:00 - 15:00)", "Trực tiếp tại phòng P.102", "ducmanh.ktck@student.ctuet.edu.vn", "canceled", "Trùng lịch thực hành nên xin hủy ca này", "", 22),
+        ("req_2610_07", 18, "counselor_01", "ThS. Tâm lý Nguyễn Văn An", "Phòng Tư vấn Tâm lý Sinh viên", "Thứ 6 (15:30 - 16:30)", "Trực tuyến (Google Meet)", "thuytrang.lnn@student.ctuet.edu.vn", "pending", "Áp lực chuẩn bị ra trường", "", 29),
+        ("req_2610_08", 8, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Tổ Tư vấn Học đường", "Thứ 3 (09:30 - 10:30)", "Trực tiếp tại phòng P.204", "thaochi.kt@student.ctuet.edu.vn", "completed", "Áp lực gia đình và mất ngủ", "Đã gặp trực tiếp, hướng dẫn kế hoạch nghỉ ngơi", 15),
+        ("req_2610_09", 10, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Tổ Tư vấn Học đường", "Thứ 4 (14:00 - 15:00)", "Trực tiếp tại phòng P.204", "myduyen.kt@student.ctuet.edu.vn", "confirmed", "Khó hòa nhập với lớp mới", "Cô đã xác nhận lịch tại P.204 nhé", 27),
+        ("req_2610_10", 12, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Tổ Tư vấn Học đường", "Thứ 6 (09:00 - 10:00)", "Trực tuyến (Google Meet)", "phuongvy.qlcn@student.ctuet.edu.vn", "pending", "Giảm căng thẳng trước kỳ thi", "", 28),
+        ("req_2610_11", 8, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Tổ Tư vấn Học đường", "Thứ 4 (14:00 - 15:00)", "Trực tiếp tại phòng P.204", "thaochi.kt@student.ctuet.edu.vn", "pending", "Đặt lịch gặp lại lần 2", "", 29),
+        ("req_2610_12", 17, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Tổ Tư vấn Học đường", "Thứ 3 (09:30 - 10:30)", "Trực tiếp tại phòng P.204", "baotram.lnn@student.ctuet.edu.vn", "completed", "Kiểm soát lo âu khi thuyết trình", "Đã hoàn thành buổi hướng dẫn thực hành", 19),
+        ("req_2610_13", 5, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Tổ Tư vấn Học đường", "Thứ 6 (09:00 - 10:00)", "Trực tuyến (Google Meet)", "quocbao.ktxd@student.ctuet.edu.vn", "declined", "Tư vấn kỹ năng quản lý cảm xúc", "Cô có lịch họp đột xuất, mời em chọn ca Thứ 3 tuần tới", 24),
+        ("req_2610_14", 19, "counselor_02", "ThS. Tâm lý Trần Thị Bích Hạnh", "Tổ Tư vấn Học đường", "Thứ 4 (14:00 - 15:00)", "Trực tiếp tại phòng P.204", "kimngan.cnshtp@student.ctuet.edu.vn", "confirmed", "Phương pháp thích nghi năm nhất", "Cô đã xác nhận lịch gặp chiều Thứ 4", 28),
     ]
 
     crises = [
-        ("crs_2611_01", "CR-8A2F1C", "subj_ctuet_03", "screening", "critical", "identified_emergency", "open", "CNTT", "Năm 4", "Điểm sàng lọc PHQ-9 ở mức cao kèm mất ngủ kéo dài", "0912345103", None, "", 30),
-        ("crs_2611_02", "CR-4D9B2E", "subj_ctuet_08", "chat", "critical", "anonymous_code", "open", "KT", "Năm 2", "Biểu hiện kiệt sức và quá tải tâm lý trong hội thoại AI", "", None, "", 29),
-        ("crs_2611_03", "CR-7E1C5A", "subj_ctuet_16", "screening", "high", "identified_emergency", "acknowledged", "KTCK", "Năm 3", "Điểm lo âu GAD-7 cao cần kết nối chuyên viên sớm", "0912345116", "counselor_01", "Đã gọi điện trấn an và xếp lịch gặp sáng Thứ 2.", 28),
-        ("crs_2611_04", "CR-3F6A8B", "subj_ctuet_08", "chat", "high", "anonymous_code", "in_progress", "KT", "Năm 2", "Chia sẻ áp lực gia đình kéo dài qua kênh ẩn danh", "", "counselor_02", "Đang theo dõi sát qua lịch hẹn tái khám tuần này.", 25),
-        ("crs_2611_05", "CR-1B5D9F", "subj_ctuet_03", "screening", "high", "identified_emergency", "resolved", "CNTT", "Năm 4", "Cảnh báo căng thẳng cao giai đoạn bảo vệ đề cương", "0912345103", "counselor_01", "Sinh viên đã gặp trực tiếp, tâm lý ổn định trở lại.", 12),
+        ("crs_2611_01", "CR-8A2F1C", "screening", "critical", "identified_emergency", "open", "CNTT", "Nam_4", "Điểm sàng lọc PHQ-9 ở mức cao kèm mất ngủ kéo dài", "0912345103", None, "", 30),
+        ("crs_2611_02", "CR-4D9B2E", "chat", "critical", "anonymous_code", "open", "KT", "Nam_2", "Biểu hiện kiệt sức và quá tải tâm lý trong hội thoại AI", None, None, "", 29),
+        ("crs_2611_03", "CR-7E1C5A", "screening", "high", "identified_emergency", "acknowledged", "KTCK", "Nam_3", "Điểm lo âu GAD-7 cao cần kết nối chuyên viên sớm", "0912345116", "counselor_01", "Đã gọi điện trấn an và xếp lịch gặp sáng Thứ 2.", 28),
+        ("crs_2611_04", "CR-3F6A8B", "chat", "high", "anonymous_code", "in_progress", "KT", "Nam_2", "Chia sẻ áp lực gia đình kéo dài qua kênh ẩn danh", None, "counselor_02", "Đang theo dõi sát qua lịch hẹn tái khám tuần này.", 25),
+        ("crs_2611_05", "CR-1B5D9F", "screening", "high", "identified_emergency", "resolved", "CNTT", "Nam_4", "Cảnh báo căng thẳng cao giai đoạn bảo vệ đề cương", "0912345103", "counselor_01", "Sinh viên đã gặp trực tiếp, tâm lý ổn định trở lại.", 12),
     ]
 
     articles = [
@@ -185,80 +207,68 @@ def main():
     ]
 
     hotlines = [
-        ("hotline_115", "Cấp cứu Y tế Toàn quốc", "115", "24/7", "Cố định Quốc gia", 1),
-        ("hotline_111", "Tổng đài Quốc gia Bảo vệ & Hỗ trợ Khẩn cấp", "111", "24/7", "Cố định Quốc gia", 1),
-        ("hotline_campus_01", "Trực ban Tư vấn Tâm lý & QLSV CTUET", "0292-389-0115", "07:30 - 21:00 (Thứ 2 - Thứ 7)", "Trực ban nội bộ trường", 0),
+        ("hotline_115", "Cấp cứu Y tế Toàn quốc", "115", "24/7", "Hỗ trợ y tế và khủng hoảng sức khỏe khẩn cấp toàn quốc"),
+        ("hotline_111", "Tổng đài Quốc gia Bảo vệ & Hỗ trợ Khẩn cấp", "111", "24/7", "Đường dây nóng miễn phí hỗ trợ tâm lý và bảo vệ khẩn cấp"),
+        ("hotline_campus_01", "Trực ban Tư vấn Tâm lý & QLSV CTUET", "0292-389-0115", "07:30 - 21:00 (Thứ 2 - Thứ 7)", "Trực ban nội bộ hỗ trợ sinh viên trong trường"),
     ]
 
     audits = [
-        ("aud_01", 0, "admin_01", "UPDATE_MIN_GROUP_SIZE_POLICY (10)", "AnalyticsPolicy", "SUCCESS"),
-        ("aud_02", 1, "admin_01", "UPSERT_STAFF_ACCOUNT", "qlsv_01", "SUCCESS"),
-        ("aud_03", 1, "admin_01", "UPSERT_STAFF_ACCOUNT", "qlsv_02", "SUCCESS"),
-        ("aud_04", 1, "admin_01", "UPSERT_STAFF_ACCOUNT", "counselor_01", "SUCCESS"),
-        ("aud_05", 1, "admin_01", "UPSERT_STAFF_ACCOUNT", "counselor_02", "SUCCESS"),
-        ("aud_06", 5, "qlsv_01", "UNIFIED_LOGIN (ctsv)", "AuthSession", "SUCCESS"),
-        ("aud_07", 5, "qlsv_01", "UPSERT_KNOWLEDGE_ARTICLE", "art_04", "SUCCESS"),
-        ("aud_08", 8, "qlsv_02", "UNIFIED_LOGIN (ctsv)", "AuthSession", "SUCCESS"),
-        ("aud_09", 8, "qlsv_02", "UPSERT_KNOWLEDGE_ARTICLE", "art_05", "SUCCESS"),
-        ("aud_10", 10, "counselor_01", "CREATE_COUNSELOR_SLOT", "slot_c1_01", "SUCCESS"),
-        ("aud_11", 10, "counselor_02", "CREATE_COUNSELOR_SLOT", "slot_c2_01", "SUCCESS"),
-        ("aud_12", 12, "crisis_guardrail", "CRISIS_ALERT_CREATED (screening:high:identified)", "CR-1B5D9F", "SUCCESS"),
-        ("aud_13", 12, "counselor_01", "UPDATE_CRISIS_ALERT (resolved)", "crs_2611_05", "SUCCESS"),
-        ("aud_14", 12, "counselor_01", "UPDATE_BOOKING_STATUS (completed)", "req_2610_01", "SUCCESS"),
-        ("aud_15", 15, "counselor_02", "UPDATE_BOOKING_STATUS (completed)", "req_2610_08", "SUCCESS"),
-        ("aud_16", 16, "counselor_01", "UPDATE_BOOKING_STATUS (completed)", "req_2610_05", "SUCCESS"),
-        ("aud_17", 19, "counselor_02", "UPDATE_BOOKING_STATUS (completed)", "req_2610_12", "SUCCESS"),
-        ("aud_18", 20, "qlsv_01", "ACCESS_PERSONAL_CLINICAL_DATA", "ChatMessages", "DENIED_STAFF_CLINICAL_ACCESS"),
-        ("aud_19", 22, "counselor_02", "READ_COUNSELING_REQUEST_DENIED", "req_2610_02", "DENIED_CROSS_COUNSELOR"),
-        ("aud_20", 24, "counselor_02", "UPDATE_BOOKING_STATUS (declined)", "req_2610_13", "SUCCESS"),
-        ("aud_21", 25, "crisis_guardrail", "CRISIS_ALERT_CREATED (chat:high:anonymous)", "CR-3F6A8B", "SUCCESS"),
-        ("aud_22", 25, "counselor_02", "UPDATE_CRISIS_ALERT (in_progress)", "crs_2611_04", "SUCCESS"),
-        ("aud_23", 26, "counselor_01", "UPDATE_BOOKING_STATUS (confirmed)", "req_2610_02", "SUCCESS"),
-        ("aud_24", 27, "counselor_02", "UPDATE_BOOKING_STATUS (confirmed)", "req_2610_09", "SUCCESS"),
-        ("aud_25", 28, "counselor_01", "UPDATE_BOOKING_STATUS (confirmed)", "req_2610_04", "SUCCESS"),
-        ("aud_26", 28, "counselor_02", "UPDATE_BOOKING_STATUS (confirmed)", "req_2610_14", "SUCCESS"),
-        ("aud_27", 28, "crisis_guardrail", "CRISIS_ALERT_CREATED (screening:high:identified)", "CR-7E1C5A", "SUCCESS"),
-        ("aud_28", 28, "counselor_01", "UPDATE_CRISIS_ALERT (acknowledged)", "crs_2611_03", "SUCCESS"),
-        ("aud_29", 29, "crisis_guardrail", "CRISIS_ALERT_CREATED (chat:critical:anonymous)", "CR-4D9B2E", "SUCCESS"),
-        ("aud_30", 29, "admin_01", "UNIFIED_LOGIN (admin)", "AuthSession", "SUCCESS"),
-        ("aud_31", 29, "qlsv_02", "UPSERT_KNOWLEDGE_ARTICLE", "art_07", "SUCCESS"),
-        ("aud_32", 30, "crisis_guardrail", "CRISIS_ALERT_CREATED (screening:critical:identified)", "CR-8A2F1C", "SUCCESS"),
+        ("aud_01", 0, "admin_01", "UPDATE_MIN_GROUP_SIZE_POLICY (10)", "AnalyticsPolicy", "SUCCESS", '{"min_group_size": 10}'),
+        ("aud_02", 1, "admin_01", "UPSERT_STAFF_ACCOUNT", "qlsv_01", "SUCCESS", "{}"),
+        ("aud_03", 1, "admin_01", "UPSERT_STAFF_ACCOUNT", "counselor_01", "SUCCESS", "{}"),
+        ("aud_04", 5, "qlsv_01", "UNIFIED_LOGIN (ctsv)", "AuthSession", "SUCCESS", "{}"),
+        ("aud_05", 12, "crisis_guardrail", "CRISIS_ALERT_CREATED (screening:high:identified)", "CR-1B5D9F", "SUCCESS", "{}"),
+        ("aud_06", 20, "qlsv_01", "ACCESS_PERSONAL_CLINICAL_DATA", "ChatMessages", "DENIED_STAFF_CLINICAL_ACCESS", "{}"),
+        ("aud_07", 22, "counselor_02", "READ_COUNSELING_REQUEST_DENIED", "req_2610_02", "DENIED_CROSS_COUNSELOR", "{}"),
+        ("aud_08", 29, "crisis_guardrail", "CRISIS_ALERT_CREATED (chat:critical:anonymous)", "CR-4D9B2E", "SUCCESS", "{}"),
+        ("aud_09", 30, "crisis_guardrail", "CRISIS_ALERT_CREATED (screening:critical:identified)", "CR-8A2F1C", "SUCCESS", "{}"),
     ]
 
     pool = get_pg_pool()
     with pool.connection() as conn:
         with conn.cursor() as cur:
             col_meta = load_schema_columns(cur)
-            fq_tables = [f'{sc}."{tb}"' for (sc, tb) in sorted(col_meta.keys())]
-            if fq_tables:
-                cur.execute("TRUNCATE TABLE " + ", ".join(fq_tables) + " RESTART IDENTITY CASCADE")
+            if reset_requested:
+                fq_tables = [f'{sc}."{tb}"' for (sc, tb) in sorted(col_meta.keys())]
+                if fq_tables:
+                    cur.execute("TRUNCATE TABLE " + ", ".join(fq_tables) + " RESTART IDENTITY CASCADE")
 
-            # 1. Nhân sự
+            # 1. Nhân sự (Idempotent Upsert)
             for sid, role, dname, unit in staffs:
-                safe_insert(cur, col_meta, "identity_vault", "staff_accounts", {
-                    "staff_id": sid,
-                    "role": role,
-                    "display_name": dname,
-                    "full_name": dname,
-                    "unit_name": unit,
-                    "department": unit,
-                    "password_hash": pw_hash,
-                    "hashed_password": pw_hash,
-                    "is_active": 1,
-                    "created_at": ts(0, 8, 0),
-                    "updated_at": ts(0, 8, 0),
-                })
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "identity_vault",
+                    "staff_accounts",
+                    {
+                        "staff_id": sid,
+                        "role": role,
+                        "display_name": dname,
+                        "unit_name": unit,
+                        "password_hash": pw_hash,
+                        "is_active": 1,
+                        "created_at": ts(0, 8, 0),
+                    },
+                    upsert_pk="staff_id",
+                )
 
-            # 2. Sinh viên + Hồ sơ ẩn danh + Đồng thuận + Bảo vệ khẩn cấp + Mood + Sàng lọc + Chat + Trí nhớ + Bài tập
             consent_seq = 0
             mood_seq = 0
             act_seq = 0
             scr_seq = 0
             chat_seq = 0
             mem_seq = 0
+            sched_seq = 0
 
             tools = ["PHQ-9", "GAD-7", "DASS-21"]
-            mood_labels = {1: "Căng thẳng", 2: "Lo lắng", 3: "Hơi mệt", 4: "Ổn định", 5: "Rất tích cực"}
+            max_scores = {"PHQ-9": 27, "GAD-7": 21, "DASS-21": 63}
+            mood_labels = {
+                1: "😔 Căng thẳng",
+                2: "😟 Lo lắng",
+                3: "😐 Hơi mệt",
+                4: "😊 Ổn định",
+                5: "🌟 Rất tích cực",
+            }
             nicknames = ["Mây", "Nắng", "Trà Xanh", "Gió", "An Nhiên"]
 
             for idx, st in enumerate(students, start=1):
@@ -266,73 +276,100 @@ def main():
                 subj_id = f"subj_ctuet_{idx:02d}"
                 user_id = f"usr_ctuet_{idx:02d}"
 
-                safe_insert(cur, col_meta, "anon_clinical", "guest_sessions", {
-                    "subject_id": subj_id,
-                    "guest_id": subj_id,
-                    "companion_nickname": nicknames[idx % len(nicknames)],
-                    "nickname": nicknames[idx % len(nicknames)],
-                    "pronoun_style": "Mình - Bạn",
-                    "ai_tone": "Ấm áp & lắng nghe" if tier != "stable" else "Tích cực & gần gũi",
-                    "reminder_enabled": 1,
-                    "faculty": faculty,
-                    "academic_year": year,
-                    "created_at": ts(0, 9, idx),
-                    "updated_at": ts(29, 20, idx),
-                })
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "anon_clinical",
+                    "guest_sessions",
+                    {
+                        "guest_id": subj_id,
+                        "subject_id": subj_id,
+                        "companion_nickname": nicknames[idx % len(nicknames)],
+                        "user_pronoun": "bạn",
+                        "ai_pronoun": "mình",
+                        "ai_tone": "ấm áp, gần gũi" if tier != "stable" else "nhẹ nhàng, khích lệ",
+                        "notif_enabled": 1,
+                        "reminder_time": "20:00",
+                        "quiet_hours": "22:00 - 07:00",
+                        "hide_sensitive_lockscreen": 1,
+                        "created_at": ts(0, 9, idx),
+                    },
+                    upsert_pk="guest_id",
+                )
 
-                safe_insert(cur, col_meta, "identity_vault", "user_accounts", {
-                    "user_id": user_id,
-                    "id": user_id,
-                    "subject_id": subj_id,
-                    "email": email,
-                    "password_hash": pw_hash,
-                    "hashed_password": pw_hash,
-                    "full_name": full_name,
-                    "display_name": full_name,
-                    "faculty": faculty,
-                    "academic_year": year,
-                    "is_active": 1,
-                    "created_at": ts(0, 9, idx),
-                    "updated_at": ts(0, 9, idx),
-                })
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "identity_vault",
+                    "user_accounts",
+                    {
+                        "user_id": user_id,
+                        "email": email,
+                        "password_hash": pw_hash,
+                        "full_name": full_name,
+                        "faculty": faculty,
+                        "academic_year": year,
+                        "linked_guest_id": subj_id,
+                        "created_at": ts(0, 9, idx),
+                    },
+                    upsert_pk="user_id",
+                )
 
-                # Consents (6-7 mục mỗi sinh viên -> tổng 128)
-                purposes = ["privacy_policy", "emergency_protection", "screening_anon", "ai_memory", "mood_journal", "counseling_whitelist"]
-                if idx <= 8:
-                    purposes.append("campus_analytics_k10")
+                purposes = [
+                    "privacy_policy",
+                    "crisis_escalation",
+                    "screening",
+                    "ai_memory",
+                    "counseling_share",
+                    "google_calendar_sync",
+                ]
                 emg_consent_id = ""
                 mem_consent_id = ""
+                scr_consent_id = ""
+                cal_consent_id = ""
                 for p_i, purpose in enumerate(purposes):
                     consent_seq += 1
                     cid = f"cns_{consent_seq:04d}"
-                    if purpose == "emergency_protection":
+                    if purpose == "crisis_escalation":
                         emg_consent_id = cid
-                    if purpose == "ai_memory":
+                    elif purpose == "ai_memory":
                         mem_consent_id = cid
-                    safe_insert(cur, col_meta, "anon_clinical", "consents", {
-                        "consent_id": cid,
-                        "id": cid,
+                    elif purpose == "screening":
+                        scr_consent_id = cid
+                    elif purpose == "google_calendar_sync":
+                        cal_consent_id = cid
+                    safe_insert(
+                        cur,
+                        col_meta,
+                        "anon_clinical",
+                        "consents",
+                        {
+                            "consent_id": cid,
+                            "subject_id": subj_id,
+                            "purpose": purpose,
+                            "version": "v4.0-2026",
+                            "decision": "accepted",
+                            "created_at": ts(p_i, 9, 10),
+                        },
+                        upsert_pk="consent_id",
+                    )
+
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "anon_clinical",
+                    "emergency_preferences",
+                    {
                         "subject_id": subj_id,
-                        "purpose": purpose,
-                        "version": "v2.0",
-                        "decision": "accepted",
-                        "accepted": 1,
-                        "created_at": ts(p_i, 9, 10),
-                        "recorded_at": ts(p_i, 9, 10),
-                        "updated_at": ts(p_i, 9, 10),
-                    })
+                        "share_mode": share_mode,
+                        "emergency_contact": phone,
+                        "consent_id": emg_consent_id,
+                        "updated_at": ts(15, 10, idx),
+                    },
+                    upsert_pk="subject_id",
+                )
 
-                safe_insert(cur, col_meta, "anon_clinical", "emergency_preferences", {
-                    "subject_id": subj_id,
-                    "share_mode": share_mode,
-                    "emergency_contact": phone,
-                    "contact_info": phone,
-                    "consent_id": emg_consent_id,
-                    "created_at": ts(1, 10, idx),
-                    "updated_at": ts(15, 10, idx),
-                })
-
-                # Mood entries (tổng 208)
+                # Mood entries
                 for m_i in range(n_mood):
                     mood_seq += 1
                     day_off = min(30, int((m_i + 1) * (29 / max(1, n_mood))))
@@ -342,137 +379,200 @@ def main():
                         lvl = [3, 2, 3, 4, 2][(idx + m_i) % 5]
                     else:
                         lvl = 3 if m_i == n_mood - 1 else [1, 2, 2, 1][(idx + m_i) % 4]
-                    safe_insert(cur, col_meta, "anon_clinical", "mood_entries", {
-                        "entry_id": f"mood_{mood_seq:04d}",
-                        "id": f"mood_{mood_seq:04d}",
-                        "subject_id": subj_id,
-                        "mood_level": lvl,
-                        "mood_score": lvl,
-                        "mood_choice": mood_labels[lvl],
-                        "mood_label": mood_labels[lvl],
-                        "note": f"Check-in ngày {day_off + 1}: trạng thái {mood_labels[lvl].lower()}.",
-                        "optional_note": f"Check-in ngày {day_off + 1}: trạng thái {mood_labels[lvl].lower()}.",
-                        "recorded_at": ts(day_off, 20, (m_i * 5) % 55),
-                        "created_at": ts(day_off, 20, (m_i * 5) % 55),
-                    })
+                    safe_insert(
+                        cur,
+                        col_meta,
+                        "anon_clinical",
+                        "mood_entries",
+                        {
+                            "entry_id": f"mood_{mood_seq:04d}",
+                            "subject_id": subj_id,
+                            "mood_level": lvl,
+                            "mood_choice": mood_labels[lvl],
+                            "optional_note": f"Check-in ngày {day_off + 1}: trạng thái {mood_labels[lvl].lower()}.",
+                            "recorded_at": ts(day_off, 20, (m_i * 5) % 55),
+                        },
+                    )
 
-                # Activity progress (2-3 bài mỗi SV -> tổng 46)
+                # Activity progress
                 n_act = 3 if idx <= 6 else 2
-                acts = [("breath_4444", "Hít thở hộp 4-4-4-4"), ("cbt_reframe", "Ghi chép nhận thức CBT"), ("grounding_54321", "Grounding 5-4-3-2-1")]
+                acts = ["act_01", "act_02", "act_03"]
                 for a_i in range(n_act):
                     act_seq += 1
-                    aid, atitle = acts[a_i % len(acts)]
-                    safe_insert(cur, col_meta, "anon_clinical", "activity_progress", {
-                        "progress_id": f"act_{act_seq:04d}",
-                        "id": f"act_{act_seq:04d}",
-                        "subject_id": subj_id,
-                        "activity_id": aid,
-                        "activity_type": aid,
-                        "title": atitle,
-                        "status": "completed",
-                        "duration_seconds": 180 + a_i * 60,
-                        "completed_at": ts(4 + a_i * 8, 21, 0),
-                        "created_at": ts(4 + a_i * 8, 21, 0),
-                        "updated_at": ts(4 + a_i * 8, 21, 0),
-                    })
+                    aid = acts[a_i % len(acts)]
+                    safe_insert(
+                        cur,
+                        col_meta,
+                        "anon_clinical",
+                        "activity_progress",
+                        {
+                            "progress_id": f"act_{act_seq:04d}",
+                            "subject_id": subj_id,
+                            "activity_id": aid,
+                            "status": "completed",
+                            "updated_at": ts(4 + a_i * 8, 21, 0),
+                        },
+                    )
 
-                # Screening sessions (44 completed + 4 abandoned = 48)
+                # Screening sessions (chính thức)
                 for s_i in range(n_scr):
                     scr_seq += 1
                     tool = tools[(idx + s_i) % len(tools)]
+                    mscore = max_scores[tool]
                     if tier == "stable":
-                        score, sev, attn = 4 + (s_i % 3), "minimal", 0
+                        score, lbl, attn = 4 + (s_i % 3), "Mức tối thiểu — bạn đang ổn", 0
                     elif tier == "moderate":
-                        score, sev, attn = 10 + (s_i % 4), "moderate", 0
+                        score, lbl, attn = 10 + (s_i % 4), "Mức trung bình — nên theo dõi thêm", 1
                     else:
-                        score, sev, attn = 17 + (s_i % 4), "severe", 1
-                    safe_insert(cur, col_meta, "anon_clinical", "screening_sessions", {
-                        "session_id": f"scr_{scr_seq:04d}",
-                        "id": f"scr_{scr_seq:04d}",
-                        "subject_id": subj_id,
-                        "tool_id": tool,
-                        "tool_name": tool,
-                        "faculty": faculty,
-                        "academic_year": year,
-                        "status": "completed",
-                        "score": score,
-                        "total_score": score,
-                        "severity": sev,
-                        "risk_level": "high" if attn else ("moderate" if tier == "moderate" else "low"),
-                        "requires_attention": attn,
-                        "answers_json": json.dumps([1, 2, 1, 1, 2]),
-                        "created_at": ts(6 + s_i * 9, 14, 20),
-                        "completed_at": ts(6 + s_i * 9, 14, 28),
-                        "updated_at": ts(6 + s_i * 9, 14, 28),
-                    })
+                        score, lbl, attn = 17 + (s_i % 4), "Mức cần chú ý — nên kết nối chuyên gia tư vấn", 1
+                    safe_insert(
+                        cur,
+                        col_meta,
+                        "anon_clinical",
+                        "screening_sessions",
+                        {
+                            "session_id": f"scr_{scr_seq:04d}",
+                            "subject_id": subj_id,
+                            "tool_id": tool,
+                            "consent_id": scr_consent_id,
+                            "faculty": faculty,
+                            "academic_year": year,
+                            "status": "completed",
+                            "score": score,
+                            "max_score": mscore,
+                            "level_label": lbl,
+                            "interpretation": "Kết quả sàng lọc tự nguyện chuẩn hóa (Rule-based Engine).",
+                            "requires_attention": attn,
+                            "answers_json": json.dumps([1, 2, 1, 1, 2, 1, 1]),
+                            "demo_flag": 0,
+                            "created_at": ts(6 + s_i * 9, 14, 20),
+                            "completed_at": ts(6 + s_i * 9, 14, 28),
+                        },
+                        upsert_pk="session_id",
+                    )
 
                 for _ in range(n_abn):
                     scr_seq += 1
                     tool = tools[idx % len(tools)]
-                    safe_insert(cur, col_meta, "anon_clinical", "screening_sessions", {
-                        "session_id": f"scr_{scr_seq:04d}",
-                        "id": f"scr_{scr_seq:04d}",
-                        "subject_id": subj_id,
-                        "tool_id": tool,
-                        "tool_name": tool,
-                        "faculty": faculty,
-                        "academic_year": year,
-                        "status": "abandoned",
-                        "score": None,
-                        "total_score": None,
-                        "severity": None,
-                        "risk_level": "none",
-                        "requires_attention": 0,
-                        "answers_json": json.dumps([1]),
-                        "created_at": ts(18, 16, 10),
-                        "completed_at": None,
-                        "updated_at": ts(18, 16, 12),
-                    })
+                    safe_insert(
+                        cur,
+                        col_meta,
+                        "anon_clinical",
+                        "screening_sessions",
+                        {
+                            "session_id": f"scr_{scr_seq:04d}",
+                            "subject_id": subj_id,
+                            "tool_id": tool,
+                            "consent_id": scr_consent_id,
+                            "faculty": faculty,
+                            "academic_year": year,
+                            "status": "abandoned",
+                            "score": None,
+                            "max_score": max_scores[tool],
+                            "level_label": None,
+                            "interpretation": None,
+                            "requires_attention": 0,
+                            "answers_json": json.dumps([1]),
+                            "demo_flag": 0,
+                            "created_at": ts(18, 16, 10),
+                            "completed_at": None,
+                        },
+                    )
 
-                # Chat sessions & messages (tổng 37 phiên)
+                # Chat sessions & messages
                 chat_templates = {
                     "stable": [
-                        ("Lên kế hoạch học tập & kỹ năng", "Học tập", "Mình muốn chia lịch ôn thi cuối kỳ hợp lý để không bị dồn bài.", "Chia nhỏ mục tiêu 25 phút"),
-                        ("Tán gẫu & gợi ý giải trí cuối tuần", "Đời sống", "Cuối tuần này ở Cần Thơ có hoạt động nào nhẹ nhàng để thư giãn không?", None),
+                        (
+                            "Lên kế hoạch học tập & kỹ năng",
+                            "MindCheck • Học tập & Kỹ năng",
+                            "Mình muốn chia lịch ôn thi cuối kỳ hợp lý để không bị dồn bài.",
+                            "Mình gợi ý bạn chia từng chương thành phiên Pomodoro 25 phút và nghỉ 5 phút nhé!",
+                            None,
+                        ),
+                        (
+                            "Tán gẫu & gợi ý thư giãn cuối tuần",
+                            "MindCheck • Đời sống & Tán gẫu",
+                            "Cuối tuần này ở Cần Thơ có hoạt động nào nhẹ nhàng để thư giãn không?",
+                            "Bạn có thể đi dạo bến Ninh Kiều buổi chiều mát hoặc đọc sách ở quán cà phê yên tĩnh nè.",
+                            None,
+                        ),
                     ],
                     "moderate": [
-                        ("Tháo gỡ áp lực đồ án & làm thêm", "Tâm sự CBT", "Mình vừa làm đồ án vừa đi làm thêm nên dạo này khá mệt và khó tập trung.", "Thử bài tập thở 4-4-4-4"),
-                        ("Cân bằng kỳ vọng gia đình", "Gia đình", "Mình hơi áp lực khi gia đình kỳ vọng điểm học kỳ này rất cao.", "Đọc bài viết giao tiếp lành mạnh"),
+                        (
+                            "Tháo gỡ áp lực đồ án & làm thêm",
+                            "MindCheck • Tâm sự & CBT",
+                            "Mình vừa làm đồ án vừa đi làm thêm nên dạo này khá mệt và khó tập trung.",
+                            "Vừa chạy đồ án vừa đi làm thêm tốn rất nhiều sức lực. Bạn thử ưu tiên 1 đầu việc nhỏ nhất tối nay trước nhé.",
+                            "suggest_screening",
+                        ),
+                        (
+                            "Cân bằng kỳ vọng gia đình",
+                            "MindCheck • Gia đình & Quan hệ",
+                            "Mình hơi áp lực khi gia đình kỳ vọng điểm học kỳ này rất cao.",
+                            "Áp lực từ kỳ vọng của gia đình thường khiến mình căng thẳng ngầm. Mình luôn ở đây lắng nghe bạn chia sẻ.",
+                            None,
+                        ),
                     ],
                     "high": [
-                        ("Tâm sự mất ngủ & quá tải kéo dài", "Hỗ trợ ưu tiên", "Mấy tuần nay mình mất ngủ liên tục và cảm thấy rất kiệt sức vì áp lực dồn lại.", "Kết nối Chuyên viên tâm lý"),
+                        (
+                            "Tâm sự mất ngủ & quá tải kéo dài",
+                            "MindCheck • Đồng hành & Hỗ trợ",
+                            "Mấy tuần nay mình mất ngủ liên tục và cảm thấy rất kiệt sức vì áp lực dồn lại.",
+                            "Cảm ơn bạn đã tin tưởng mở lòng. Khi mất ngủ kéo dài nhiều tuần, bạn cân nhắc trò chuyện cùng chuyên viên tâm lý của trường để được nâng đỡ kịp thời nhé.",
+                            "suggest_screening",
+                        ),
                     ],
                 }
+                last_session_id = ""
                 for c_i in range(n_chat):
                     chat_seq += 1
-                    title, badge, msg_text, action = chat_templates[tier][c_i % len(chat_templates[tier])]
+                    title, badge, msg_text, ai_reply, action = chat_templates[tier][
+                        c_i % len(chat_templates[tier])
+                    ]
                     csid = f"chat_{chat_seq:04d}"
-                    safe_insert(cur, col_meta, "anon_clinical", "chat_sessions", {
-                        "session_id": csid,
-                        "id": csid,
-                        "subject_id": subj_id,
-                        "title": title,
-                        "mode": badge,
-                        "topic": badge,
-                        "created_at": ts(10 + c_i * 10, 21, 10),
-                        "updated_at": ts(10 + c_i * 10, 21, 25),
-                    })
-                    safe_insert(cur, col_meta, "anon_clinical", "chat_messages", {
-                        "message_id": f"msg_{chat_seq:04d}",
-                        "id": f"msg_{chat_seq:04d}",
-                        "session_id": csid,
-                        "subject_id": subj_id,
-                        "sender": "user",
-                        "role": "user",
-                        "text": msg_text,
-                        "content": msg_text,
-                        "provider_badge": badge,
+                    last_session_id = csid
+                    safe_insert(
+                        cur,
+                        col_meta,
+                        "anon_clinical",
+                        "chat_sessions",
+                        {
+                            "session_id": csid,
+                            "subject_id": subj_id,
+                            "title": title,
+                            "started_at": ts(20 + c_i * 4, 21, 10),
+                        },
+                        upsert_pk="session_id",
+                    )
+                    cache_payload = {
+                        "reply": ai_reply,
+                        "reply_text": ai_reply,
+                        "topic_badge": badge,
+                        "quick_replies": ["Kể thêm cho mình nghe", "Thử bài tập thở 4-4-4-4"],
                         "suggested_action": action,
-                        "risk_flag": "high" if tier == "high" else "none",
-                        "created_at": ts(10 + c_i * 10, 21, 12),
-                    })
+                    }
+                    safe_insert(
+                        cur,
+                        col_meta,
+                        "anon_clinical",
+                        "chat_messages",
+                        {
+                            "message_id": f"msg_{chat_seq:04d}",
+                            "client_message_id": f"cmsg_seed_{chat_seq:04d}",
+                            "session_id": csid,
+                            "role": "user_and_assistant",
+                            "text": msg_text,
+                            "reply_type": "supportive_chat",
+                            "quick_replies_json": json.dumps(cache_payload["quick_replies"], ensure_ascii=False),
+                            "suggested_action": action,
+                            "provider_badge": badge,
+                            "response_cache_json": json.dumps(cache_payload, ensure_ascii=False),
+                            "created_at": ts(20 + c_i * 4, 21, 12),
+                        },
+                        upsert_pk="message_id",
+                    )
 
-                # Approved memories (tổng 26)
+                # Approved memories
                 mem_templates = {
                     "stable": ["Đang duy trì thói quen chạy bộ buổi chiều và học tập theo khung giờ cố định."],
                     "moderate": [
@@ -484,129 +584,294 @@ def main():
                 for mem_i in range(n_mem):
                     mem_seq += 1
                     m_text = mem_templates[tier][mem_i % len(mem_templates[tier])]
-                    safe_insert(cur, col_meta, "anon_clinical", "approved_memories", {
-                        "memory_id": f"mem_{mem_seq:04d}",
-                        "id": f"mem_{mem_seq:04d}",
+                    safe_insert(
+                        cur,
+                        col_meta,
+                        "anon_clinical",
+                        "approved_memories",
+                        {
+                            "memory_id": f"mem_{mem_seq:04d}",
+                            "subject_id": subj_id,
+                            "consent_id": mem_consent_id,
+                            "text": m_text,
+                            "updated_at": ts(22 + mem_i * 3, 21, 30),
+                        },
+                        upsert_pk="memory_id",
+                    )
+
+                # V4.1: Calendar Integration (Sandbox) + Upcoming Student Schedule Events (Identity Vault - 0% clinical linkage)
+                now_iso_str = now_vn.astimezone(timezone.utc).isoformat()
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "identity_vault",
+                    "calendar_integrations",
+                    {
+                        "user_id": user_id,
+                        "provider": "sandbox",
+                        "calendar_email": email,
+                        "encrypted_access_token": "",
+                        "encrypted_refresh_token": "",
+                        "token_expiry": "",
+                        "scopes": "https://www.googleapis.com/auth/calendar.events",
+                        "sync_status": "sandbox_active",
+                        "consent_id": cal_consent_id,
+                        "created_at": now_iso_str,
+                        "updated_at": now_iso_str,
+                    },
+                    upsert_pk="user_id",
+                )
+
+                upcoming_templates = [
+                    (
+                        f"Ôn tập & Kiểm tra học phần chuyên ngành ({faculty})",
+                        "exam",
+                        1,
+                        8,
+                        0,
+                        9,
+                        30,
+                        45,
+                        "Chuẩn bị tài liệu tóm tắt chương trọng tâm trước 1 tối.",
+                    ),
+                    (
+                        "Ca làm thêm buổi tối" if tier != "stable" else "Học nhóm đồ án học kỳ",
+                        "work" if tier != "stable" else "study",
+                        2,
+                        18,
+                        0,
+                        21,
+                        30,
+                        30,
+                        "Nhớ ăn nhẹ trước giờ bắt đầu và giữ giờ ngủ ổn định.",
+                    ),
+                ]
+                for ev_title, ev_cat, plus_days, sh, sm, eh, em, rem_min, ev_note in upcoming_templates:
+                    sched_seq += 1
+                    ev_id = f"sch_seed_{sched_seq:04d}"
+                    start_dt = (now_vn + timedelta(days=plus_days)).replace(hour=sh, minute=sm)
+                    end_dt = (now_vn + timedelta(days=plus_days)).replace(hour=eh, minute=em)
+                    deeplink = build_gcal_deeplink(ev_title, start_dt, end_dt, ev_note)
+                    safe_insert(
+                        cur,
+                        col_meta,
+                        "identity_vault",
+                        "student_schedule_events",
+                        {
+                            "event_id": ev_id,
+                            "user_id": user_id,
+                            "proposal_id": f"prop_seed_{sched_seq:04d}",
+                            "title": ev_title,
+                            "category": ev_cat,
+                            "start_time": start_dt.isoformat(),
+                            "end_time": end_dt.isoformat(),
+                            "reminder_minutes": rem_min,
+                            "notes": ev_note,
+                            "sync_mode": "sandbox",
+                            "external_event_id": "",
+                            "google_calendar_deeplink": deeplink,
+                            "status": "scheduled",
+                            "created_at": now_iso_str,
+                            "updated_at": now_iso_str,
+                        },
+                        upsert_pk="event_id",
+                    )
+
+                # V4.2: Passive Mood Assessments (Anon Clinical - 0% PII, độc lập với screening_sessions)
+                if tier == "stable":
+                    p_phq, l_phq = 3, "Mức tối thiểu (0–4)"
+                    p_gad, l_gad = 3, "Mức thấp (0–4)"
+                    p_dep, l_dep = 2, "Bình thường"
+                    p_anx, l_anx = 2, "Bình thường"
+                    p_str, l_str = 4, "Bình thường"
+                    conf, turns, nudge = "medium", 4, "none"
+                    signals = [{"signal": "academic_planning", "weight": 0.6}]
+                elif tier == "moderate":
+                    p_phq, l_phq = 9, "Mức nhẹ (5–9)"
+                    p_gad, l_gad = 9, "Mức nhẹ – trung bình (5–9)"
+                    p_dep, l_dep = 7, "Mức nhẹ"
+                    p_anx, l_anx = 8, "Mức trung bình"
+                    p_str, l_str = 10, "Mức trung bình"
+                    conf, turns, nudge = "medium", 5, "self_care_exercise"
+                    signals = [
+                        {"signal": "fatigue_low_energy", "weight": 1.3},
+                        {"signal": "academic_work_overload", "weight": 1.5},
+                    ]
+                else:
+                    p_phq, l_phq = 16, "Mức khá cao (15–19)"
+                    p_gad, l_gad = 15, "Mức cao (15–21)"
+                    p_dep, l_dep = 13, "Mức cao"
+                    p_anx, l_anx = 14, "Mức cao"
+                    p_str, l_str = 16, "Mức cao"
+                    conf, turns, nudge = "high", 8, "suggest_counselor"
+                    signals = [
+                        {"signal": "sleep_disturbance", "weight": 2.1},
+                        {"signal": "fatigue_low_energy", "weight": 1.9},
+                        {"signal": "persistent_worry", "weight": 1.8},
+                        {"signal": "academic_work_overload", "weight": 1.7},
+                    ]
+
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "anon_clinical",
+                    "passive_mood_assessments",
+                    {
+                        "assessment_id": f"pma_seed_{idx:02d}",
                         "subject_id": subj_id,
-                        "consent_id": mem_consent_id,
-                        "category": "context",
-                        "text": m_text,
-                        "content": m_text,
-                        "created_at": ts(12 + mem_i * 5, 21, 30),
-                        "updated_at": ts(12 + mem_i * 5, 21, 30),
-                    })
+                        "session_id": last_session_id,
+                        "window_days": 14,
+                        "signal_turns_count": turns,
+                        "phq9_est": p_phq,
+                        "phq9_level": l_phq,
+                        "gad7_est": p_gad,
+                        "gad7_level": l_gad,
+                        "dass21_depression_est": p_dep,
+                        "dass21_depression_level": l_dep,
+                        "dass21_anxiety_est": p_anx,
+                        "dass21_anxiety_level": l_anx,
+                        "dass21_stress_est": p_str,
+                        "dass21_stress_level": l_str,
+                        "confidence": conf,
+                        "detected_signals_json": json.dumps(signals, ensure_ascii=False),
+                        "recommended_nudge": nudge,
+                        "created_at": now_iso_str,
+                        "updated_at": now_iso_str,
+                    },
+                    upsert_pk="assessment_id",
+                )
 
-            # 3. Counselor slots (8 khung giờ)
-            for sl_id, c_id, c_name, sl_time, mode, loc, avail in slots:
-                safe_insert(cur, col_meta, "identity_vault", "counselor_slots", {
-                    "slot_id": sl_id,
-                    "id": sl_id,
-                    "counselor_id": c_id,
-                    "counselor_name": c_name,
-                    "slot_time": sl_time,
-                    "time_label": sl_time,
-                    "consultation_mode": mode,
-                    "mode": mode,
-                    "location": loc,
-                    "is_available": avail,
-                    "is_active": avail,
-                    "status": "open" if avail else "closed",
-                    "created_at": ts(10, 8, 0),
-                    "updated_at": ts(10, 8, 0),
-                })
+            # 3. Counselor slots
+            for sl_id, c_id, c_name, unit, sl_label, mode, avail in slots:
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "identity_vault",
+                    "counselor_slots",
+                    {
+                        "slot_id": sl_id,
+                        "counselor_id": c_id,
+                        "counselor_name": c_name,
+                        "unit_name": unit,
+                        "slot_label": sl_label,
+                        "consultation_mode": mode,
+                        "is_available": avail,
+                        "updated_at": ts(10, 8, 0),
+                    },
+                    upsert_pk="slot_id",
+                )
 
-            # 4. Counseling requests (14 lịch hẹn)
-            for req_id, st_idx, c_id, c_name, sl_id, sl_time, mode, contact, status, snote, cnote, day_off in bookings:
-                safe_insert(cur, col_meta, "identity_vault", "counseling_requests", {
-                    "request_id": req_id,
-                    "id": req_id,
-                    "subject_id": f"subj_ctuet_{st_idx:02d}",
-                    "counselor_id": c_id,
-                    "counselor_name": c_name,
-                    "slot_id": sl_id,
-                    "slot_time": sl_time,
-                    "consultation_mode": mode,
-                    "mode": mode,
-                    "contact_info": contact,
-                    "student_contact": contact,
-                    "status": status,
-                    "student_note": snote,
-                    "note": snote,
-                    "counselor_note": cnote,
-                    "consent_id": f"cns_{(st_idx * 6):04d}",
-                    "created_at": ts(day_off, 10, 0),
-                    "updated_at": ts(day_off, 15, 0),
-                })
+            # 4. Counseling requests
+            for req_id, st_idx, c_id, c_name, unit, sl_time, mode, contact, status, snote, cnote, day_off in bookings:
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "identity_vault",
+                    "counseling_requests",
+                    {
+                        "request_id": req_id,
+                        "idempotency_key": f"idem_{req_id}",
+                        "unit_name": unit,
+                        "counselor_id": c_id,
+                        "counselor_name": c_name,
+                        "slot_time": sl_time,
+                        "consultation_mode": mode,
+                        "contact_info": contact,
+                        "status": status,
+                        "student_note": snote,
+                        "counselor_note": cnote,
+                        "consent_id": f"cns_{(st_idx * 6 - 1):04d}",
+                        "created_at": ts(day_off, 10, 0),
+                        "updated_at": ts(day_off, 15, 0),
+                    },
+                    upsert_pk="request_id",
+                )
 
-            # 5. Crisis alerts (5 ca cảnh báo)
-            for aid, ccode, subj, src, rlvl, smode, stt, fac, yr, reason, contact, assigned, cnote, day_off in crises:
-                safe_insert(cur, col_meta, "identity_vault", "crisis_alerts", {
-                    "alert_id": aid,
-                    "id": aid,
-                    "case_code": ccode,
-                    "subject_id": subj,
-                    "source": src,
-                    "risk_level": rlvl,
-                    "share_mode": smode,
-                    "status": stt,
-                    "faculty": fac,
-                    "academic_year": yr,
-                    "summary_reason": reason,
-                    "contact_info": contact,
-                    "assigned_counselor_id": assigned,
-                    "counselor_note": cnote,
-                    "created_at": ts(day_off, 19, 30),
-                    "updated_at": ts(day_off, 20, 0),
-                })
+            # 5. Crisis alerts (không chứa subject_id)
+            for aid, ccode, src, rlvl, smode, stt, fac, yr, reason, contact, assigned, cnote, day_off in crises:
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "identity_vault",
+                    "crisis_alerts",
+                    {
+                        "alert_id": aid,
+                        "case_code": ccode,
+                        "source": src,
+                        "risk_level": rlvl,
+                        "share_mode": smode,
+                        "status": stt,
+                        "faculty": fac,
+                        "academic_year": yr,
+                        "summary_reason": reason,
+                        "contact_info": contact,
+                        "assigned_counselor_id": assigned,
+                        "counselor_note": cnote,
+                        "created_at": ts(day_off, 19, 30),
+                        "updated_at": ts(day_off, 20, 0),
+                    },
+                    upsert_pk="alert_id",
+                )
 
-            # 6. Knowledge articles (7 bài)
+            # 6. Knowledge articles
             for art_id, cat, title, body, src in articles:
-                safe_insert(cur, col_meta, "identity_vault", "knowledge_articles", {
-                    "id": art_id,
-                    "article_id": art_id,
-                    "category": cat,
-                    "title": title,
-                    "summary": body,
-                    "content": body,
-                    "body": body,
-                    "verified_source": src,
-                    "source": src,
-                    "is_published": 1,
-                    "created_at": ts(5, 9, 0),
-                    "updated_at": ts(29, 9, 0),
-                })
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "identity_vault",
+                    "knowledge_articles",
+                    {
+                        "id": art_id,
+                        "category": cat,
+                        "title": title,
+                        "summary": body,
+                        "content": body,
+                        "verified_source": src,
+                        "updated_at": ts(29, 9, 0),
+                    },
+                    upsert_pk="id",
+                )
 
-            # 7. Safety hotlines (3 số)
-            for hid, hname, hphone, hhours, hdesc, isnat in hotlines:
-                safe_insert(cur, col_meta, "identity_vault", "safety_hotlines", {
-                    "hotline_id": hid,
-                    "id": hid,
-                    "name": hname,
-                    "phone": hphone,
-                    "hours": hhours,
-                    "description": hdesc,
-                    "is_national": isnat,
-                    "is_active": 1,
-                    "created_at": ts(0, 8, 0),
-                    "updated_at": ts(0, 8, 0),
-                })
+            # 7. Safety hotlines
+            for hid, hname, hphone, hhours, hdesc in hotlines:
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "identity_vault",
+                    "safety_hotlines",
+                    {
+                        "hotline_id": hid,
+                        "name": hname,
+                        "phone": hphone,
+                        "hours": hhours,
+                        "description": hdesc,
+                        "is_verified": 1,
+                        "updated_at": ts(0, 8, 0),
+                    },
+                    upsert_pk="hotline_id",
+                )
 
-            # 8. Audit events (32 dòng)
-            for eid, day_off, actor, action, target, res in audits:
-                safe_insert(cur, col_meta, "identity_vault", "audit_events", {
-                    "event_id": eid,
-                    "id": eid,
-                    "timestamp": ts(day_off, 11, 15),
-                    "created_at": ts(day_off, 11, 15),
-                    "actor": actor,
-                    "action": action,
-                    "target": target,
-                    "result": res,
-                    "details": f"{action} -> {res}",
-                })
+            # 8. Audit events
+            for eid, day_off, actor, action, target, res, meta_json in audits:
+                safe_insert(
+                    cur,
+                    col_meta,
+                    "identity_vault",
+                    "audit_events",
+                    {
+                        "event_id": eid,
+                        "timestamp": ts(day_off, 11, 15),
+                        "actor": actor,
+                        "action": action,
+                        "target": target,
+                        "result": res,
+                        "metadata_json": meta_json,
+                    },
+                    upsert_pk="event_id",
+                )
 
         conn.commit()
-    print("[OK] Da nap tron bo du lieu thuc te 30 ngay vao PostgreSQL 16 (identity_vault + anon_clinical)!")
+    print("[OK] Seed idempotent 22 bang PostgreSQL 16 (identity_vault=11, anon_clinical=11) hoan tat!")
 
 
 if __name__ == "__main__":

@@ -196,9 +196,39 @@ class _CounselorWorkspaceViewState
     final completedBookings =
         myBookings.where((b) => b.status == 'completed').length;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final roleStyle = PortalRoleStyle.of(widget.effectiveRole, isDark: isDark);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        PortalRoleHeaderBanner(
+          role: widget.effectiveRole,
+          title: '$staffName • $unitName',
+          subtitle: roleStyle.tagline,
+          trailing: widget.activeSection == 0
+              ? OutlinedButton.icon(
+                  onPressed: () => ref
+                      .read(mindCheckProvider.notifier)
+                      .refreshCrisisAlerts(counselorId: widget.currentStaffId),
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  label: const Text('Tải mới'),
+                )
+              : (widget.activeSection == 2
+                  ? FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: roleStyle.accent,
+                      ),
+                      onPressed: () => _showAddSlotDialog(
+                        context,
+                        counselorName: staffName,
+                        unitName: unitName,
+                      ),
+                      icon: const Icon(Icons.add_alarm_rounded, size: 17),
+                      label: const Text('Thêm khung giờ'),
+                    )
+                  : null),
+        ),
         // Dải KPI tổng quan Chuyên viên
         LayoutBuilder(
           builder: (context, box) {
@@ -215,7 +245,7 @@ class _CounselorWorkspaceViewState
                   child: PortalKpiCard(
                     title: 'Cảnh báo chờ tiếp nhận',
                     value: '$openCrisisCount',
-                    subtitle: 'Tổng ${visibleAlerts.length} ca cảnh báo cần theo dõi',
+                    subtitle: 'Tổng ${visibleAlerts.length} ca cần theo dõi',
                     icon: Icons.emergency_rounded,
                     accentColor: AppColors.riskHigh,
                   ),
@@ -247,7 +277,7 @@ class _CounselorWorkspaceViewState
                     value: '$completedBookings',
                     subtitle: staffName,
                     icon: Icons.task_alt_rounded,
-                    accentColor: AppColors.portalNavy,
+                    accentColor: roleStyle.accent,
                   ),
                 ),
               ],
@@ -266,10 +296,71 @@ class _CounselorWorkspaceViewState
     );
   }
 
+  Widget _buildMetaPill(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    Color? accent,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = accent ?? cs.onSurfaceVariant;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: accent != null
+            ? accent.withValues(alpha: isDark ? 0.16 : 0.08)
+            : cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.55),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13.5, color: fg),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: accent != null ? FontWeight.w700 : FontWeight.w500,
+                color: accent ?? cs.onSurface,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _crisisAccentColor(CrisisAlertStatus status) {
+    return switch (status) {
+      CrisisAlertStatus.open => AppColors.riskHigh,
+      CrisisAlertStatus.acknowledged => AppColors.portalNavy,
+      CrisisAlertStatus.inProgress => AppColors.riskMedium,
+      CrisisAlertStatus.resolved => AppColors.riskLow,
+    };
+  }
+
+  (String, Color) _bookingStatusVisual(String status) {
+    return switch (status) {
+      'pending' => ('Chờ duyệt', AppColors.riskMedium),
+      'confirmed' => ('Đã xác nhận', AppColors.riskLow),
+      'completed' => ('Hoàn tất', AppColors.portalNavy),
+      'declined' => ('Hẹn đổi giờ', const Color(0xFF7C3AED)),
+      'canceled' => ('Đã hủy', AppColors.portalMutedText),
+      _ => (status.toUpperCase(), AppColors.portalMutedText),
+    };
+  }
+
   Widget _buildCrisisQueueSection(
     BuildContext context,
     List<CrisisAlertModel> visibleAlerts,
   ) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderCol = isDark ? const Color(0xFF1F2D45) : AppColors.portalBorder;
     final filtered = visibleAlerts.where((a) {
       if (_crisisStatusFilter == 'ALL') return true;
       return a.status.apiValue == _crisisStatusFilter;
@@ -287,23 +378,23 @@ class _CounselorWorkspaceViewState
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Hàng đợi Cảnh báo Cần Hỗ trợ Ưu tiên',
                       style: TextStyle(
-                        fontSize: 17.5,
+                        fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.portalSlateDark,
+                        color: cs.onSurface,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
-                      'Tiếp nhận ca cảnh báo từ AI Chat & Sàng lọc theo đúng mức độ riêng tư sinh viên chọn (Ẩn danh có mã ca hoặc Định danh khẩn cấp).',
+                      'Tiếp nhận ca từ AI Chat & Sàng lọc theo đúng chế độ riêng tư sinh viên chọn.',
                       style: TextStyle(
-                        fontSize: 12.8,
-                        color: AppColors.portalMutedText,
+                        fontSize: 12.5,
+                        color: cs.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -343,142 +434,217 @@ class _CounselorWorkspaceViewState
                 final noteCtrl = _getCrisisNoteCtrl(alert);
                 final isIdentified = alert.shareMode ==
                     EmergencyShareMode.identifiedEmergency;
+                final isOpen = alert.status == CrisisAlertStatus.open;
+                final accent = _crisisAccentColor(alert.status);
+                final cardBg = isOpen
+                    ? (isDark
+                        ? const Color(0xFF2B141A)
+                        : const Color(0xFFFFF5F5))
+                    : (isDark
+                        ? const Color(0xFF152036)
+                        : AppColors.portalCanvas);
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: alert.status == CrisisAlertStatus.open
-                        ? AppColors.riskHighBg.withValues(alpha: 0.45)
-                        : AppColors.portalCanvas,
-                    borderRadius: BorderRadius.circular(14),
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: alert.status == CrisisAlertStatus.open
+                      color: isOpen
                           ? AppColors.riskHigh.withValues(alpha: 0.45)
-                          : AppColors.portalBorder,
+                          : borderCol,
                     ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            'Mã ca: ${alert.caseCode}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                              color: AppColors.portalSlateDark,
-                            ),
-                          ),
-                          RiskLevelBadge(level: alert.riskLevel),
-                          Chip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(
-                              alert.status.labelVi,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Chip(
-                            visualDensity: VisualDensity.compact,
-                            backgroundColor: isIdentified
-                                ? const Color(0xFFE0F2FE)
-                                : const Color(0xFFEDE9FE),
-                            label: Text(
-                              alert.shareMode.displayLabel,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '• Nguồn kích hoạt: ${alert.source == "chat" ? "AI Chat Companion" : "Bài Sàng lọc tâm lý"} • Khoa/Khóa: ${alert.faculty} (${alert.academicYear})',
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                      Text(
-                        '• Lý do tóm tắt: ${alert.summaryReason}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        isIdentified
-                            ? '• Liên hệ khẩn cấp (được sinh viên đồng thuận): ${alert.contactInfo ?? "Chưa cung cấp"}'
-                            : '• Quyền riêng tư: Chế độ Ẩn danh có mã ca — Không hiển thị tên/SĐT cá nhân.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: isIdentified
-                              ? AppColors.portalNavy
-                              : AppColors.portalMutedText,
-                          fontWeight: isIdentified
-                              ? FontWeight.w700
-                              : FontWeight.normal,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: noteCtrl,
-                        decoration: const InputDecoration(
-                          labelText:
-                              'Ghi chú xử lý lâm sàng nội bộ (chỉ Chuyên viên phụ trách thấy)',
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          if (alert.status == CrisisAlertStatus.open)
-                            FilledButton.icon(
-                              onPressed: () => ref
-                                  .read(mindCheckProvider.notifier)
-                                  .updateCrisisAlertStatus(
-                                    alertId: alert.alertId,
-                                    counselorId: widget.currentStaffId,
-                                    nextStatus: CrisisAlertStatus.acknowledged,
-                                    counselorNote: noteCtrl.text,
+                          Container(width: 4.5, color: accent),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(15),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        'Mã ca: ${alert.caseCode}',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 15,
+                                          color: cs.onSurface,
+                                        ),
+                                      ),
+                                      RiskLevelBadge(level: alert.riskLevel),
+                                      PortalStatusPill(
+                                        label: alert.status.labelVi,
+                                        color: accent,
+                                      ),
+                                      PortalStatusPill(
+                                        label: alert.shareMode.displayLabel,
+                                        color: isIdentified
+                                            ? AppColors.portalNavy
+                                            : AppColors.portalCounselorAccent,
+                                        icon: isIdentified
+                                            ? Icons.contact_phone_outlined
+                                            : Icons.visibility_off_outlined,
+                                      ),
+                                    ],
                                   ),
-                              icon: const Icon(Icons.how_to_reg_rounded, size: 17),
-                              label: const Text('Tiếp nhận ca ngay'),
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: [
+                                      _buildMetaPill(
+                                        context,
+                                        icon: alert.source == 'chat'
+                                            ? Icons.chat_bubble_outline_rounded
+                                            : Icons.assignment_outlined,
+                                        label: alert.source == 'chat'
+                                            ? 'Nguồn: AI Chat'
+                                            : 'Nguồn: Sàng lọc',
+                                      ),
+                                      _buildMetaPill(
+                                        context,
+                                        icon: Icons.school_outlined,
+                                        label:
+                                            '${alert.faculty} (${alert.academicYear})',
+                                      ),
+                                      _buildMetaPill(
+                                        context,
+                                        icon: isIdentified
+                                            ? Icons.phone_in_talk_outlined
+                                            : Icons.shield_outlined,
+                                        label: isIdentified
+                                            ? 'Liên hệ: ${alert.contactInfo ?? "Chưa cung cấp"}'
+                                            : 'Ẩn danh mã ca (không lộ danh tính)',
+                                        accent: isIdentified
+                                            ? AppColors.portalNavy
+                                            : null,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 9,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? Colors.black.withValues(alpha: 0.22)
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: borderCol),
+                                    ),
+                                    child: Text(
+                                      alert.summaryReason,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        height: 1.4,
+                                        fontWeight: FontWeight.w600,
+                                        color: cs.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextField(
+                                    controller: noteCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText:
+                                          'Ghi chú xử lý lâm sàng nội bộ (chỉ Chuyên viên phụ trách thấy)',
+                                      prefixIcon:
+                                          Icon(Icons.edit_note_rounded, size: 18),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      if (isOpen)
+                                        FilledButton.icon(
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor: AppColors.riskHigh,
+                                            foregroundColor: Colors.white,
+                                          ),
+                                          onPressed: () => ref
+                                              .read(mindCheckProvider.notifier)
+                                              .updateCrisisAlertStatus(
+                                                alertId: alert.alertId,
+                                                counselorId:
+                                                    widget.currentStaffId,
+                                                nextStatus: CrisisAlertStatus
+                                                    .acknowledged,
+                                                counselorNote: noteCtrl.text,
+                                              ),
+                                          icon: const Icon(
+                                            Icons.how_to_reg_rounded,
+                                            size: 17,
+                                          ),
+                                          label: const Text('Tiếp nhận ca ngay'),
+                                        ),
+                                      FilledButton.tonalIcon(
+                                        onPressed: () => ref
+                                            .read(mindCheckProvider.notifier)
+                                            .updateCrisisAlertStatus(
+                                              alertId: alert.alertId,
+                                              counselorId:
+                                                  widget.currentStaffId,
+                                              nextStatus:
+                                                  CrisisAlertStatus.inProgress,
+                                              counselorNote: noteCtrl.text,
+                                            ),
+                                        icon: const Icon(
+                                          Icons.support_agent_rounded,
+                                          size: 17,
+                                        ),
+                                        label:
+                                            const Text('Đang liên hệ / Hỗ trợ'),
+                                      ),
+                                      OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: AppColors.riskLow,
+                                          side: BorderSide(
+                                            color: AppColors.riskLow
+                                                .withValues(alpha: 0.5),
+                                          ),
+                                        ),
+                                        onPressed: () => ref
+                                            .read(mindCheckProvider.notifier)
+                                            .updateCrisisAlertStatus(
+                                              alertId: alert.alertId,
+                                              counselorId:
+                                                  widget.currentStaffId,
+                                              nextStatus:
+                                                  CrisisAlertStatus.resolved,
+                                              counselorNote: noteCtrl.text,
+                                            ),
+                                        icon: const Icon(
+                                          Icons.check_circle_outline,
+                                          size: 17,
+                                        ),
+                                        label:
+                                            const Text('Đánh dấu Đã ổn định'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
-                          FilledButton.tonalIcon(
-                            onPressed: () => ref
-                                .read(mindCheckProvider.notifier)
-                                .updateCrisisAlertStatus(
-                                  alertId: alert.alertId,
-                                  counselorId: widget.currentStaffId,
-                                  nextStatus: CrisisAlertStatus.inProgress,
-                                  counselorNote: noteCtrl.text,
-                                ),
-                            icon: const Icon(Icons.support_agent_rounded, size: 17),
-                            label: const Text('Đang liên hệ / Hỗ trợ'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => ref
-                                .read(mindCheckProvider.notifier)
-                                .updateCrisisAlertStatus(
-                                  alertId: alert.alertId,
-                                  counselorId: widget.currentStaffId,
-                                  nextStatus: CrisisAlertStatus.resolved,
-                                  counselorNote: noteCtrl.text,
-                                ),
-                            icon: const Icon(Icons.check_circle_outline, size: 17),
-                            label: const Text('Đánh dấu Đã ổn định'),
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 );
               }),
@@ -493,6 +659,9 @@ class _CounselorWorkspaceViewState
     MindCheckAppState appState,
     String staffName,
   ) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderCol = isDark ? const Color(0xFF1F2D45) : AppColors.portalBorder;
     final showCross =
         appState.isStaffDemoSwitchEnabled || _showCrossCounselorTest;
     final filteredBookings = appState.bookings.where((b) {
@@ -525,18 +694,18 @@ class _CounselorWorkspaceViewState
                   children: [
                     Text(
                       'Quản lý Lịch hẹn Tư vấn 1-1 — $staffName',
-                      style: const TextStyle(
-                        fontSize: 17.5,
+                      style: TextStyle(
+                        fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.portalSlateDark,
+                        color: cs.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Chỉ hiển thị thông tin liên hệ và khung giờ sinh viên chủ động chia sẻ khi đặt lịch.',
+                    const SizedBox(height: 3),
+                    Text(
+                      'Chỉ hiển thị liên hệ và khung giờ sinh viên chủ động chia sẻ khi đặt lịch.',
                       style: TextStyle(
-                        fontSize: 12.8,
-                        color: AppColors.portalMutedText,
+                        fontSize: 12.5,
+                        color: cs.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -579,7 +748,15 @@ class _CounselorWorkspaceViewState
                     ),
                   ),
                 ),
-                
+                const SizedBox(width: 8),
+                FilterChip(
+                  visualDensity: VisualDensity.compact,
+                  label: const Text('Test chặn chéo T25',
+                      style: TextStyle(fontSize: 12)),
+                  selected: _showCrossCounselorTest,
+                  onSelected: (v) =>
+                      setState(() => _showCrossCounselorTest = v),
+                ),
               ],
             ),
             const Divider(height: 22),
@@ -587,7 +764,8 @@ class _CounselorWorkspaceViewState
               const EmptyStateBanner(
                 icon: Icons.event_busy_outlined,
                 title: 'Không có lịch hẹn nào khớp bộ lọc',
-                message: 'Các yêu cầu đặt lịch mới từ sinh viên sẽ xuất hiện tại đây.',
+                message:
+                    'Các yêu cầu đặt lịch mới từ sinh viên sẽ xuất hiện tại đây.',
               )
             else
               ...filteredBookings.map((b) {
@@ -597,10 +775,12 @@ class _CounselorWorkspaceViewState
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.riskHighBg,
+                      color: isDark
+                          ? const Color(0xFF2B141A)
+                          : AppColors.riskHighBg,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: AppColors.riskHigh.withValues(alpha: 0.4),
+                        color: AppColors.riskHigh.withValues(alpha: 0.45),
                       ),
                     ),
                     child: Row(
@@ -613,9 +793,10 @@ class _CounselorWorkspaceViewState
                         Expanded(
                           child: Text(
                             'FORBIDDEN (T25): Ca ${b.requestId} được phân công cho ${b.counselorName} (${b.counselorId}).',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
+                              color: cs.onSurface,
                             ),
                           ),
                         ),
@@ -646,149 +827,236 @@ class _CounselorWorkspaceViewState
                 }
 
                 final replyCtrl = _getReplyCtrl(b);
+                final (statusText, statusColor) = _bookingStatusVisual(b.status);
+                final isPending = b.status == 'pending';
+                final cardBg = isPending
+                    ? (isDark
+                        ? const Color(0xFF261E14)
+                        : const Color(0xFFFFFBEB))
+                    : (isDark
+                        ? const Color(0xFF152036)
+                        : AppColors.portalCanvas);
+
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppColors.portalCanvas,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.portalBorder),
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isPending
+                          ? AppColors.riskMedium.withValues(alpha: 0.45)
+                          : borderCol,
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          Container(width: 4.5, color: statusColor),
                           Expanded(
-                            child: Text(
-                              'Mã ca: ${b.requestId} • ${b.unitName}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 14.5,
-                              ),
-                            ),
-                          ),
-                          Chip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(
-                              b.status.toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text('• Khung giờ: ${b.slotTime} (${b.consultationMode})'),
-                      Text('• Thông tin liên hệ: ${b.contactInfo}'),
-                      Text(
-                        '• Ghi chú sinh viên: ${b.studentNote.isEmpty ? "Không có" : b.studentNote}',
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          ActionChip(
-                            visualDensity: VisualDensity.compact,
-                            label: const Text(
-                              'Xác nhận P.102',
-                              style: TextStyle(fontSize: 11.5),
-                            ),
-                            onPressed: () {
-                              replyCtrl.text =
-                                  'Thầy/Cô đã xác nhận lịch tại Phòng Tư vấn P.102, em đến đúng giờ nhé.';
-                            },
-                          ),
-                          ActionChip(
-                            visualDensity: VisualDensity.compact,
-                            label: const Text(
-                              'Xác nhận Online',
-                              style: TextStyle(fontSize: 11.5),
-                            ),
-                            onPressed: () {
-                              replyCtrl.text =
-                                  'Đã xác nhận tư vấn trực tuyến qua Google Meet (link đã gửi về liên hệ của em).';
-                            },
-                          ),
-                          ActionChip(
-                            visualDensity: VisualDensity.compact,
-                            label: const Text(
-                              'Hẹn đổi ca',
-                              style: TextStyle(fontSize: 11.5),
-                            ),
-                            onPressed: () {
-                              replyCtrl.text =
-                                  'Chuyên gia có lịch đột xuất, mời em chọn khung giờ khác phù hợp nhé.';
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: replyCtrl,
-                        decoration: const InputDecoration(
-                          labelText:
-                              'Ghi chú phản hồi gửi tới sinh viên',
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          FilledButton.icon(
-                            onPressed: () {
-                              ref
-                                  .read(mindCheckProvider.notifier)
-                                  .updateBookingStatus(
-                                    requestId: b.requestId,
-                                    newStatus: 'confirmed',
-                                    actorLabel: widget.currentStaffId,
-                                    counselorNote: replyCtrl.text.trim(),
-                                  );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Đã xác nhận lịch hẹn và gửi thông báo tới sinh viên!',
+                            child: Padding(
+                              padding: const EdgeInsets.all(15),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          'Mã ca: ${b.requestId} • ${b.unitName}',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 14.5,
+                                            color: cs.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                      PortalStatusPill(
+                                        label: statusText,
+                                        color: statusColor,
+                                      ),
+                                    ],
                                   ),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.check_circle_outline, size: 17),
-                            label: const Text('Xác nhận lịch'),
-                          ),
-                          FilledButton.tonalIcon(
-                            onPressed: () => ref
-                                .read(mindCheckProvider.notifier)
-                                .updateBookingStatus(
-                                  requestId: b.requestId,
-                                  newStatus: 'completed',
-                                  actorLabel: widget.currentStaffId,
-                                  counselorNote: replyCtrl.text.trim(),
-                                ),
-                            icon: const Icon(Icons.done_all_rounded, size: 17),
-                            label: const Text('Đánh dấu hoàn tất'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => ref
-                                .read(mindCheckProvider.notifier)
-                                .updateBookingStatus(
-                                  requestId: b.requestId,
-                                  newStatus: 'declined',
-                                  actorLabel: widget.currentStaffId,
-                                  counselorNote: replyCtrl.text.trim().isEmpty
-                                      ? 'Chuyên gia đề nghị đổi sang khung giờ khác.'
-                                      : replyCtrl.text.trim(),
-                                ),
-                            icon: const Icon(Icons.schedule_send_outlined, size: 17),
-                            label: const Text('Hẹn đổi lịch'),
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: [
+                                      _buildMetaPill(
+                                        context,
+                                        icon: Icons.schedule_rounded,
+                                        label: b.slotTime,
+                                        accent: AppColors.portalNavy,
+                                      ),
+                                      _buildMetaPill(
+                                        context,
+                                        icon: b.consultationMode
+                                                .contains('Trực tuyến')
+                                            ? Icons.videocam_outlined
+                                            : Icons.meeting_room_outlined,
+                                        label: b.consultationMode,
+                                      ),
+                                      _buildMetaPill(
+                                        context,
+                                        icon: Icons.contact_mail_outlined,
+                                        label: b.contactInfo,
+                                      ),
+                                    ],
+                                  ),
+                                  if (b.studentNote.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? Colors.black.withValues(alpha: 0.22)
+                                            : Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: borderCol),
+                                      ),
+                                      child: Text(
+                                        'Ghi chú SV: ${b.studentNote}',
+                                        style: TextStyle(
+                                          fontSize: 12.8,
+                                          color: cs.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      ActionChip(
+                                        visualDensity: VisualDensity.compact,
+                                        label: const Text(
+                                          'Mẫu: Xác nhận P.102',
+                                          style: TextStyle(fontSize: 11.5),
+                                        ),
+                                        onPressed: () {
+                                          replyCtrl.text =
+                                              'Thầy/Cô đã xác nhận lịch tại Phòng Tư vấn P.102, em đến đúng giờ nhé.';
+                                        },
+                                      ),
+                                      ActionChip(
+                                        visualDensity: VisualDensity.compact,
+                                        label: const Text(
+                                          'Mẫu: Xác nhận Online',
+                                          style: TextStyle(fontSize: 11.5),
+                                        ),
+                                        onPressed: () {
+                                          replyCtrl.text =
+                                              'Đã xác nhận tư vấn trực tuyến qua Google Meet (link đã gửi về liên hệ của em).';
+                                        },
+                                      ),
+                                      ActionChip(
+                                        visualDensity: VisualDensity.compact,
+                                        label: const Text(
+                                          'Mẫu: Hẹn đổi ca',
+                                          style: TextStyle(fontSize: 11.5),
+                                        ),
+                                        onPressed: () {
+                                          replyCtrl.text =
+                                              'Chuyên gia có lịch đột xuất, mời em chọn khung giờ khác phù hợp nhé.';
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TextField(
+                                    controller: replyCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText:
+                                          'Ghi chú phản hồi gửi tới sinh viên',
+                                      prefixIcon: Icon(
+                                        Icons.reply_rounded,
+                                        size: 18,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      FilledButton.icon(
+                                        onPressed: () {
+                                          ref
+                                              .read(mindCheckProvider.notifier)
+                                              .updateBookingStatus(
+                                                requestId: b.requestId,
+                                                newStatus: 'confirmed',
+                                                actorLabel:
+                                                    widget.currentStaffId,
+                                                counselorNote:
+                                                    replyCtrl.text.trim(),
+                                              );
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Đã xác nhận lịch hẹn và gửi thông báo tới sinh viên!',
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        icon: const Icon(
+                                          Icons.check_circle_outline,
+                                          size: 17,
+                                        ),
+                                        label: const Text('Xác nhận lịch'),
+                                      ),
+                                      FilledButton.tonalIcon(
+                                        onPressed: () => ref
+                                            .read(mindCheckProvider.notifier)
+                                            .updateBookingStatus(
+                                              requestId: b.requestId,
+                                              newStatus: 'completed',
+                                              actorLabel: widget.currentStaffId,
+                                              counselorNote:
+                                                  replyCtrl.text.trim(),
+                                            ),
+                                        icon: const Icon(
+                                          Icons.done_all_rounded,
+                                          size: 17,
+                                        ),
+                                        label: const Text('Đánh dấu hoàn tất'),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () => ref
+                                            .read(mindCheckProvider.notifier)
+                                            .updateBookingStatus(
+                                              requestId: b.requestId,
+                                              newStatus: 'declined',
+                                              actorLabel: widget.currentStaffId,
+                                              counselorNote: replyCtrl.text
+                                                      .trim()
+                                                      .isEmpty
+                                                  ? 'Chuyên gia đề nghị đổi sang khung giờ khác.'
+                                                  : replyCtrl.text.trim(),
+                                            ),
+                                        icon: const Icon(
+                                          Icons.schedule_send_outlined,
+                                          size: 17,
+                                        ),
+                                        label: const Text('Hẹn đổi lịch'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 );
               }),
@@ -804,6 +1072,9 @@ class _CounselorWorkspaceViewState
     String staffName,
     String unitName,
   ) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderCol = isDark ? const Color(0xFF1F2D45) : AppColors.portalBorder;
     final mySlots = appState.counselorSlots
         .where((s) => s.counselorId == widget.currentStaffId)
         .toList();
@@ -825,18 +1096,18 @@ class _CounselorWorkspaceViewState
                   children: [
                     Text(
                       'Quản lý Lịch làm việc & Ca trống — $staffName',
-                      style: const TextStyle(
-                        fontSize: 17.5,
+                      style: TextStyle(
+                        fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.portalSlateDark,
+                        color: cs.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
+                    const SizedBox(height: 3),
+                    Text(
                       'Các khung giờ đang bật sẽ hiển thị cho sinh viên chọn khi đặt lịch.',
                       style: TextStyle(
-                        fontSize: 12.8,
-                        color: AppColors.portalMutedText,
+                        fontSize: 12.5,
+                        color: cs.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -857,7 +1128,8 @@ class _CounselorWorkspaceViewState
               const EmptyStateBanner(
                 icon: Icons.event_note_outlined,
                 title: 'Chưa có khung giờ làm việc',
-                message: 'Nhấn "Thêm khung giờ" để mở lịch tiếp nhận sinh viên.',
+                message:
+                    'Nhấn "Thêm khung giờ" để mở lịch tiếp nhận sinh viên.',
               )
             else
               Wrap(
@@ -866,18 +1138,22 @@ class _CounselorWorkspaceViewState
                 children: mySlots.map((slot) {
                   return Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                      horizontal: 14,
+                      vertical: 10,
                     ),
                     decoration: BoxDecoration(
                       color: slot.isAvailable
-                          ? AppColors.riskLowBg
-                          : AppColors.portalCanvas,
+                          ? (isDark
+                              ? const Color(0xFF122B25)
+                              : AppColors.riskLowBg)
+                          : (isDark
+                              ? const Color(0xFF152036)
+                              : AppColors.portalCanvas),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: slot.isAvailable
-                            ? AppColors.riskLow
-                            : AppColors.portalBorder,
+                            ? AppColors.riskLow.withValues(alpha: 0.45)
+                            : borderCol,
                       ),
                     ),
                     child: Row(
@@ -888,21 +1164,37 @@ class _CounselorWorkspaceViewState
                           children: [
                             Text(
                               slot.slotLabel,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 13,
+                                fontSize: 13.2,
+                                color: cs.onSurface,
                               ),
                             ),
-                            Text(
-                              '${slot.consultationMode} • ${slot.isAvailable ? "Đang mở" : "Tạm khóa"}',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: AppColors.portalMutedText,
-                              ),
+                            const SizedBox(height: 3),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                PortalStatusPill(
+                                  label: slot.isAvailable
+                                      ? 'Đang mở'
+                                      : 'Tạm khóa',
+                                  color: slot.isAvailable
+                                      ? AppColors.riskLow
+                                      : AppColors.portalMutedText,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  slot.consultationMode,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Switch(
                           value: slot.isAvailable,
                           onChanged: (_) => ref
@@ -914,7 +1206,11 @@ class _CounselorWorkspaceViewState
                         ),
                         IconButton(
                           tooltip: 'Xóa khung giờ',
-                          icon: const Icon(Icons.close, size: 17),
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 17,
+                            color: cs.onSurfaceVariant,
+                          ),
                           onPressed: () => ref
                               .read(mindCheckProvider.notifier)
                               .deleteCounselorSlot(

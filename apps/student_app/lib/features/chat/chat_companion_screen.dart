@@ -1,11 +1,11 @@
 import 'dart:async';
+import '../../core/widgets/ruri_stickers.dart';
 import '../../core/widgets/ux_components.dart';
+import '../../core/widgets/v4_companion_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
 import '../../app/theme.dart';
-import '../../shared/local_preferences.dart';
 import '../../shared/models.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../support/support_booking_screen.dart';
@@ -26,6 +26,16 @@ class _StudentHomeAndChatScreenState
   final Set<String> _escalatedMessageIds = {};
 
   @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) {
+        ref.read(mindCheckProvider.notifier).hydrateV4StudentFeatures();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _msgCtrl.dispose();
     _scrollCtrl.dispose();
@@ -36,37 +46,50 @@ class _StudentHomeAndChatScreenState
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (sheetCtx) {
         return Consumer(
           builder: (context, refSheet, _) {
             final state = refSheet.watch(mindCheckProvider);
+            final cs = Theme.of(context).colorScheme;
             return SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: cs.outlineVariant,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Các phiên trò chuyện của bạn',
                             style: TextStyle(
                               fontSize: 16.5,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.slateText,
+                              color: cs.onSurface,
                             ),
                           ),
                         ),
                         FilledButton.tonalIcon(
                           style: FilledButton.styleFrom(
                             visualDensity: VisualDensity.compact,
+                            shape: const StadiumBorder(),
                           ),
                           onPressed: () {
                             refSheet
@@ -74,7 +97,7 @@ class _StudentHomeAndChatScreenState
                                 .createNewChatSession();
                             Navigator.pop(sheetCtx);
                           },
-                          icon: const Icon(Icons.add, size: 16),
+                          icon: const Icon(Icons.add_rounded, size: 16),
                           label: const Text('Phiên mới'),
                         ),
                       ],
@@ -83,68 +106,344 @@ class _StudentHomeAndChatScreenState
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 320),
                       child: ListView.builder(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
                         shrinkWrap: true,
                         itemCount: state.chatSessions.length,
                         itemBuilder: (ctx, idx) {
                           final s = state.chatSessions[idx];
                           final isSelected =
                               s.sessionId == state.activeChatSessionId;
-                          return ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            selected: isSelected,
-                            leading: Icon(
-                              isSelected
-                                  ? Icons.chat_bubble_rounded
-                                  : Icons.chat_bubble_outline_rounded,
-                              color: isSelected
-                                  ? AppColors.healingTeal
-                                  : AppColors.portalMutedText,
-                              size: 19,
-                            ),
-                            title: Text(
-                              s.title,
-                              style: TextStyle(
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: isSelected
-                                    ? AppColors.healingTeal
-                                    : AppColors.slateText,
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: ListTile(
+                              dense: true,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
                               ),
-                            ),
-                            onTap: () {
-                              refSheet
-                                  .read(mindCheckProvider.notifier)
-                                  .switchChatSession(s.sessionId);
-                              Navigator.pop(sheetCtx);
-                            },
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: 'Đổi tên cuộc trò chuyện',
-                                  icon: const Icon(Icons.edit_outlined, size: 18),
-                                  onPressed: () =>
-                                      _showRenameSessionDialog(context, s),
+                              selectedTileColor:
+                                  cs.primaryContainer.withValues(alpha: 0.55),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 2,
+                              ),
+                              selected: isSelected,
+                              leading: Icon(
+                                isSelected
+                                    ? Icons.chat_bubble_rounded
+                                    : Icons.chat_bubble_outline_rounded,
+                                color: isSelected
+                                    ? cs.primary
+                                    : cs.onSurfaceVariant,
+                                size: 18,
+                              ),
+                              title: Text(
+                                s.title,
+                                style: TextStyle(
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected ? cs.primary : cs.onSurface,
                                 ),
-                                IconButton(
-                                  tooltip: 'Xóa phiên này',
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    color: AppColors.riskHigh,
-                                    size: 19,
+                              ),
+                              onTap: () {
+                                refSheet
+                                    .read(mindCheckProvider.notifier)
+                                    .switchChatSession(s.sessionId);
+                                Navigator.pop(sheetCtx);
+                              },
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Đổi tên cuộc trò chuyện',
+                                    icon: const Icon(Icons.edit_outlined,
+                                        size: 18),
+                                    onPressed: () =>
+                                        _showRenameSessionDialog(context, s),
                                   ),
-                                  onPressed: () => refSheet
-                                      .read(mindCheckProvider.notifier)
-                                      .deleteChatSession(s.sessionId),
-                                ),
-                              ],
+                                  IconButton(
+                                    tooltip: 'Xóa phiên này',
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      color: AppColors.riskHigh,
+                                      size: 19,
+                                    ),
+                                    onPressed: () => refSheet
+                                        .read(mindCheckProvider.notifier)
+                                        .deleteChatSession(s.sessionId),
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                         },
                       ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  (IconData, String) _chatModeMeta(String mode) {
+    return switch (mode) {
+      'study' => (Icons.school_outlined, 'Học tập'),
+      'cbt' => (Icons.favorite_outline_rounded, 'Tâm sự CBT'),
+      'casual' => (Icons.coffee_outlined, 'Đời sống'),
+      _ => (Icons.auto_awesome_rounded, 'Đa năng'),
+    };
+  }
+
+  void _openChatToolsSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) {
+        return Consumer(
+          builder: (context, refSheet, _) {
+            final appState = refSheet.watch(mindCheckProvider);
+            final cs = Theme.of(context).colorScheme;
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            const modes = [
+              (
+                id: 'auto',
+                label: 'Đa năng',
+                desc: 'Tự nhận diện chủ đề học tập, cảm xúc & đời sống',
+                icon: Icons.auto_awesome_rounded,
+              ),
+              (
+                id: 'study',
+                label: 'Học tập',
+                desc: 'Lập kế hoạch ôn thi, quản lý deadline & kỹ năng học',
+                icon: Icons.school_outlined,
+              ),
+              (
+                id: 'cbt',
+                label: 'Tâm sự CBT',
+                desc: 'Lắng nghe nhẹ nhàng, thư giãn & gỡ rối áp lực',
+                icon: Icons.favorite_outline_rounded,
+              ),
+              (
+                id: 'casual',
+                label: 'Đời sống',
+                desc: 'Trò chuyện thoải mái, tán gẫu hằng ngày cùng Rù Rì',
+                icon: Icons.coffee_outlined,
+              ),
+            ];
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: cs.outlineVariant,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        RuriStickerView.byId('nhay_mat', size: 42, radius: 14),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Chế độ trò chuyện cùng ${appState.companionPref.nickname}',
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: cs.onSurface,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                'Phong cách: ${appState.companionPref.tone} • Xưng "${appState.companionPref.aiPronoun}" - "${appState.companionPref.userPronoun}"',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    for (final m in modes)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () {
+                            refSheet
+                                .read(mindCheckProvider.notifier)
+                                .setChatMode(m.id);
+                            Navigator.pop(sheetCtx);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 11,
+                            ),
+                            decoration: BoxDecoration(
+                              color: appState.chatMode == m.id
+                                  ? (isDark
+                                      ? const Color(0xFF1F3E3B)
+                                      : AppColors.healingTealSoft)
+                                  : cs.surfaceContainerHighest
+                                      .withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: appState.chatMode == m.id
+                                    ? cs.primary
+                                    : cs.outlineVariant.withValues(alpha: 0.6),
+                                width: appState.chatMode == m.id ? 1.4 : 1,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  m.icon,
+                                  size: 19,
+                                  color: appState.chatMode == m.id
+                                      ? cs.primary
+                                      : cs.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        m.label,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13.5,
+                                          color: appState.chatMode == m.id
+                                              ? cs.primary
+                                              : cs.onSurface,
+                                        ),
+                                      ),
+                                      Text(
+                                        m.desc,
+                                        style: TextStyle(
+                                          fontSize: 11.8,
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (appState.chatMode == m.id)
+                                  Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 19,
+                                    color: cs.primary,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Lối tắt nhanh',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ActionChip(
+                          avatar: const Icon(
+                            Icons.mood_rounded,
+                            size: 15,
+                            color: AppColors.healingPeachAccent,
+                          ),
+                          label: Text(
+                            appState.moodEntries.isEmpty
+                                ? 'Check-in cảm xúc'
+                                : appState.moodEntries.first.moodChoice,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            widget.onNavigateTab(1);
+                          },
+                        ),
+                        ActionChip(
+                          avatar: Icon(
+                            Icons.memory_rounded,
+                            size: 15,
+                            color: cs.primary,
+                          ),
+                          label: Text(
+                            'Trí nhớ AI (${appState.memories.length})',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            widget.onNavigateTab(4);
+                          },
+                        ),
+                        ActionChip(
+                          avatar: Icon(
+                            Icons.shield_outlined,
+                            size: 15,
+                            color: cs.primary,
+                          ),
+                          label: Text(
+                            'Bảo vệ: ${appState.emergencyShareMode.displayLabel}',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            widget.onNavigateTab(4);
+                          },
+                        ),
+                        ActionChip(
+                          avatar: Icon(
+                            Icons.tune_rounded,
+                            size: 15,
+                            color: cs.primary,
+                          ),
+                          label: const Text(
+                            'Đổi tên & xưng hô',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            showCompanionPersonalizationModal(context, ref);
+                          },
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -178,10 +477,11 @@ class _StudentHomeAndChatScreenState
 
     final latest = sessionMsgs.last;
     if (latest.role == 'assistant' &&
-        latest.suggestedAction == 'open_safety_support' &&
+        (latest.crisisTriggered ||
+            latest.suggestedAction == 'open_safety_support') &&
         !_escalatedMessageIds.contains(latest.messageId)) {
       _escalatedMessageIds.add(latest.messageId);
-      final alert =
+      final alert = snap.activeCrisisAlert ??
           await ref.read(mindCheckProvider.notifier).triggerCrisisEscalation(
                 source: 'chat',
                 riskLevel: CrisisRiskLevel.critical,
@@ -198,6 +498,17 @@ class _StudentHomeAndChatScreenState
     _msgCtrl.clear();
     _scrollToBottom();
     await ref.read(mindCheckProvider.notifier).sendChatMessage(text);
+    _scrollToBottom();
+    await _checkAndTriggerHybridCrisis();
+  }
+
+  Future<void> _sendSticker(RuriSticker sticker) async {
+    _scrollToBottom();
+    await ref.read(mindCheckProvider.notifier).sendChatMessage(
+          RuriStickerCatalog.encodeStickerMessage(sticker),
+          stickerId: sticker.id,
+          serverPromptOverride: sticker.promptText,
+        );
     _scrollToBottom();
     await _checkAndTriggerHybridCrisis();
   }
@@ -315,6 +626,8 @@ class _StudentHomeAndChatScreenState
   @override
   Widget build(BuildContext context) {
     final appState = ref.watch(mindCheckProvider);
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final sessionMessages = appState.messages
         .where((m) => m.sessionId == appState.activeChatSessionId)
         .toList();
@@ -322,6 +635,7 @@ class _StudentHomeAndChatScreenState
 
     final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
     final isKeyboardOpen = keyboardInset > 60;
+    final (modeIcon, modeLabel) = _chatModeMeta(appState.chatMode);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -331,95 +645,103 @@ class _StudentHomeAndChatScreenState
         final isCompactHeight = constraints.maxHeight < 520 || isKeyboardOpen;
         final bubbleMaxWidth =
             (constraints.maxWidth * (isCompactWidth ? 0.82 : 0.68))
-                .clamp(220.0, 500.0);
+                .clamp(220.0, 520.0);
 
         return Row(
           children: [
             Expanded(
               child: Column(
                 children: [
-                  // Thanh trạng thái Người bạn số (Warm & Healing Presence Bar)
-                  Container(
-                    width: double.infinity,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isCompactWidth ? 12 : 16,
-                      vertical: 8,
+                  // Thanh công cụ Chat tối giản 1 dòng gọn gàng (ưu tiên tối đa khung tin nhắn)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      isCompactWidth ? 12 : 16,
+                      isCompactHeight ? 4 : 8,
+                      isCompactWidth ? 12 : 16,
+                      4,
                     ),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      border: Border(
-                        bottom: BorderSide(color: AppColors.healingBorder),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 780),
+                        child: Row(
                           children: [
-                            Stack(
-                              children: [
-                                const CircleAvatar(
-                                  radius: 18,
-                                  backgroundColor: AppColors.healingTealSoft,
-                                  child: Icon(
-                                    Icons.spa_rounded,
-                                    size: 19,
-                                    color: AppColors.healingTeal,
+                            Flexible(
+                              child: Material(
+                                color: isDark
+                                    ? const Color(0xFF17272C)
+                                    : Colors.white,
+                                shape: StadiumBorder(
+                                  side: BorderSide(
+                                    color: isDark
+                                        ? const Color(0xFF273E45)
+                                        : AppColors.healingBorder,
                                   ),
                                 ),
-                                Positioned(
-                                  right: 0,
-                                  bottom: 0,
-                                  child: Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: appState.simulateOfflineMode
-                                          ? AppColors.riskHigh
-                                          : AppColors.riskLow,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Colors.white,
-                                        width: 1.5,
-                                      ),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(999),
+                                  onTap: () => _openChatToolsSheet(context),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 7,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration: BoxDecoration(
+                                            color: appState.simulateOfflineMode
+                                                ? AppColors.riskHigh
+                                                : AppColors.riskLow,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 7),
+                                        Icon(
+                                          modeIcon,
+                                          size: 15,
+                                          color: cs.primary,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Flexible(
+                                          child: Text(
+                                            modeLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: cs.onSurface,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Icon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                          size: 17,
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () => showCompanionPersonalizationModal(
-                                  context,
-                                  ref,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${appState.companionPref.nickname} • ${appState.companionPref.tone}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13.5,
-                                        color: AppColors.slateText,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    Text(
-                                      '${appState.chatMode == "study" ? "Chế độ Học tập & Kỹ năng" : (appState.chatMode == "cbt" ? "Chế độ Tâm sự & CBT" : (appState.chatMode == "casual" ? "Chế độ Đời sống & Tán gẫu" : "Trợ lý AI đa năng • Tự nhận diện chủ đề"))} • Xưng "${appState.companionPref.aiPronoun}" - gọi "${appState.companionPref.userPronoun}"',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.portalMutedText,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
                                 ),
                               ),
                             ),
+                            const Spacer(),
                             IconButton(
                               visualDensity: VisualDensity.compact,
+                              style: IconButton.styleFrom(
+                                backgroundColor: isDark
+                                    ? const Color(0xFF17272C)
+                                    : Colors.white,
+                                side: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF273E45)
+                                      : AppColors.healingBorder,
+                                ),
+                              ),
                               tooltip:
                                   'Lịch sử (${appState.chatSessions.length})',
                               onPressed: () =>
@@ -427,17 +749,22 @@ class _StudentHomeAndChatScreenState
                               icon: Badge(
                                 label: Text('${appState.chatSessions.length}'),
                                 backgroundColor: AppColors.healingTeal,
-                                child: const Icon(
+                                child: Icon(
                                   Icons.history_rounded,
-                                  size: 20,
-                                  color: AppColors.slateText,
+                                  size: 19,
+                                  color: cs.onSurface,
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 6),
                             IconButton.filledTonal(
                               style: IconButton.styleFrom(
-                                backgroundColor: AppColors.healingTealSoft,
-                                foregroundColor: AppColors.healingTeal,
+                                backgroundColor: isDark
+                                    ? const Color(0xFF1F3E3B)
+                                    : AppColors.healingTealSoft,
+                                foregroundColor: isDark
+                                    ? const Color(0xFF63E6D1)
+                                    : AppColors.healingTealDeep,
                               ),
                               visualDensity: VisualDensity.compact,
                               tooltip: 'Cuộc trò chuyện mới',
@@ -445,114 +772,13 @@ class _StudentHomeAndChatScreenState
                                   .read(mindCheckProvider.notifier)
                                   .createNewChatSession(),
                               icon: const Icon(
-                                Icons.add_comment_outlined,
+                                Icons.add_comment_rounded,
                                 size: 18,
                               ),
                             ),
                           ],
                         ),
-                        if (!isKeyboardOpen) ...[
-                          const SizedBox(height: 6),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                ChoiceChip(
-                                  visualDensity: VisualDensity.compact,
-                                  avatar: const Icon(Icons.auto_awesome_rounded, size: 14),
-                                  label: const Text('Đa năng', style: TextStyle(fontSize: 11.5)),
-                                  selected: appState.chatMode == 'auto',
-                                  onSelected: (_) => ref
-                                      .read(mindCheckProvider.notifier)
-                                      .setChatMode('auto'),
-                                ),
-                                const SizedBox(width: 6),
-                                ChoiceChip(
-                                  visualDensity: VisualDensity.compact,
-                                  avatar: const Icon(Icons.school_outlined, size: 14),
-                                  label: const Text('Học tập', style: TextStyle(fontSize: 11.5)),
-                                  selected: appState.chatMode == 'study',
-                                  onSelected: (_) => ref
-                                      .read(mindCheckProvider.notifier)
-                                      .setChatMode('study'),
-                                ),
-                                const SizedBox(width: 6),
-                                ChoiceChip(
-                                  visualDensity: VisualDensity.compact,
-                                  avatar: const Icon(Icons.favorite_border_rounded, size: 14),
-                                  label: const Text('Tâm sự CBT', style: TextStyle(fontSize: 11.5)),
-                                  selected: appState.chatMode == 'cbt',
-                                  onSelected: (_) => ref
-                                      .read(mindCheckProvider.notifier)
-                                      .setChatMode('cbt'),
-                                ),
-                                const SizedBox(width: 6),
-                                ChoiceChip(
-                                  visualDensity: VisualDensity.compact,
-                                  avatar: const Icon(Icons.coffee_outlined, size: 14),
-                                  label: const Text('Đời sống', style: TextStyle(fontSize: 11.5)),
-                                  selected: appState.chatMode == 'casual',
-                                  onSelected: (_) => ref
-                                      .read(mindCheckProvider.notifier)
-                                      .setChatMode('casual'),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                ActionChip(
-                                  visualDensity: VisualDensity.compact,
-                                  avatar: const Icon(
-                                    Icons.shield_outlined,
-                                    size: 14,
-                                    color: AppColors.healingTeal,
-                                  ),
-                                  label: Text(
-                                    'Bảo vệ: ${appState.emergencyShareMode.displayLabel}',
-                                    style: const TextStyle(fontSize: 11.5),
-                                  ),
-                                  onPressed: () => widget.onNavigateTab(4),
-                                ),
-                                const SizedBox(width: 6),
-                                ActionChip(
-                                  visualDensity: VisualDensity.compact,
-                                  avatar: const Icon(
-                                    Icons.mood_rounded,
-                                    size: 14,
-                                    color: AppColors.healingAccentAmber,
-                                  ),
-                                  label: Text(
-                                    appState.moodEntries.isEmpty
-                                        ? 'Check-in cảm xúc'
-                                        : appState.moodEntries.first.moodChoice,
-                                    style: const TextStyle(fontSize: 11.5),
-                                  ),
-                                  onPressed: () => widget.onNavigateTab(1),
-                                ),
-                                const SizedBox(width: 6),
-                                ActionChip(
-                                  visualDensity: VisualDensity.compact,
-                                  avatar: const Icon(
-                                    Icons.memory_rounded,
-                                    size: 14,
-                                    color: AppColors.healingTeal,
-                                  ),
-                                  label: Text(
-                                    'Trí nhớ: ${appState.memories.length}',
-                                    style: const TextStyle(fontSize: 11.5),
-                                  ),
-                                  onPressed: () => widget.onNavigateTab(4),
-                                ),
-                                
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
+                      ),
                     ),
                   ),
                   if (appState.simulateOfflineMode)
@@ -589,16 +815,38 @@ class _StudentHomeAndChatScreenState
                         ],
                       ),
                     ),
+                  if (appState.activeCrisisBanner)
+                    StickyCrisisBanner(
+                      alert: appState.activeCrisisAlert,
+                      onBookCounselor: () => widget.onNavigateTab(3),
+                      onOpenSafetyScreen: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const SafetySupportScreen(),
+                        ),
+                      ),
+                      onDismiss: () => ref
+                          .read(mindCheckProvider.notifier)
+                          .dismissActiveCrisisBanner(),
+                    ),
+                  if (!isCompactHeight && !appState.activeCrisisBanner)
+                    ScheduleAwareCheckinBanner(
+                      greeting: appState.checkinGreeting,
+                      upcomingEvents: appState.upcomingScheduleEvents,
+                      companionNickname: appState.companionPref.nickname,
+                      onSelectPrompt: _send,
+                    ),
                   Expanded(
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 780),
                         child: ListView.builder(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
                           controller: _scrollCtrl,
                           padding: EdgeInsets.symmetric(
-                            horizontal: isCompactWidth ? 12 : 16,
-                            vertical: 14,
+                            horizontal: isCompactWidth ? 12 : 18,
+                            vertical: 12,
                           ),
                           itemCount: sessionMessages.length +
                               (appState.isAiTyping ? 1 : 0),
@@ -608,23 +856,58 @@ class _StudentHomeAndChatScreenState
                                 alignment: Alignment.centerLeft,
                                 child: Padding(
                                   padding: const EdgeInsets.all(8.0),
-                                  child: Chip(
-                                    backgroundColor: AppColors.healingTealSoft,
-                                    avatar: const SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppColors.healingTeal,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      RuriStickerView.byId(
+                                        'phan_van',
+                                        size: 42,
+                                        radius: 14,
                                       ),
-                                    ),
-                                    label: Text(
-                                      '${appState.companionPref.nickname} đang lắng nghe...',
-                                      style: const TextStyle(
-                                        color: AppColors.healingTeal,
-                                        fontWeight: FontWeight.w600,
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 9,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isDark
+                                                ? const Color(0xFF1D3534)
+                                                : AppColors.healingTealSoft,
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              SizedBox(
+                                                width: 13,
+                                                height: 13,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: cs.primary,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Flexible(
+                                                child: Text(
+                                                  '${appState.companionPref.nickname} đang lắng nghe...',
+                                                  style: TextStyle(
+                                                    color: cs.primary,
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                   ),
                                 ),
                               );
@@ -649,22 +932,17 @@ class _StudentHomeAndChatScreenState
                     ),
                   ),
                   if (lastMsg != null && lastMsg.quickReplies.isNotEmpty)
-                    Container(
-                      width: double.infinity,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        border: Border(
-                          top: BorderSide(color: AppColors.healingBorder),
-                        ),
-                      ),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isCompactWidth ? 12 : 16,
-                        vertical: isCompactHeight ? 6 : 10,
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        isCompactWidth ? 12 : 16,
+                        2,
+                        isCompactWidth ? 12 : 16,
+                        isCompactHeight ? 4 : 6,
                       ),
                       child: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 780),
-                          child: isCompactHeight
+                          child: (isCompactHeight || isCompactWidth)
                               ? SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,
                                   child: Row(
@@ -683,98 +961,117 @@ class _StudentHomeAndChatScreenState
                                         .toList(),
                                   ),
                                 )
-                              : Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Gợi ý phản hồi nhanh:',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.portalMutedText,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 6,
-                                      children: lastMsg.quickReplies
-                                          .map(
-                                            (qr) => _buildQuickReplyChip(
-                                              context,
-                                              qr,
-                                            ),
-                                          )
-                                          .toList(),
-                                    ),
-                                  ],
+                              : Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: lastMsg.quickReplies
+                                        .map(
+                                          (qr) => _buildQuickReplyChip(
+                                            context,
+                                            qr,
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
                                 ),
                         ),
                       ),
                     ),
                   SafeArea(
                     top: false,
-                    child: Container(
-                      color: Colors.white,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isCompactWidth ? 10 : 14,
-                        vertical: 10,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        isCompactWidth ? 12 : 16,
+                        4,
+                        isCompactWidth ? 12 : 16,
+                        8,
                       ),
                       child: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 780),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _msgCtrl,
-                                  textInputAction: TextInputAction.send,
-                                  minLines: 1,
-                                  maxLines: 3,
-                                  decoration: InputDecoration(
-                                    hintText:
-                                        'Hỏi bất cứ điều gì hoặc tâm sự cùng ${appState.companionPref.nickname}...',
-                                    filled: true,
-                                    fillColor: AppColors.healingCanvas,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 18,
-                                      vertical: 12,
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(28),
-                                      borderSide: const BorderSide(
-                                        color: AppColors.healingBorder,
-                                      ),
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(28),
-                                      borderSide: const BorderSide(
-                                        color: AppColors.healingBorder,
-                                      ),
-                                    ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(28),
-                                      borderSide: const BorderSide(
-                                        color: AppColors.healingTeal,
-                                        width: 1.6,
-                                      ),
-                                    ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF17262B)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(30),
+                              border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF283E45)
+                                    : AppColors.healingBorder,
+                              ),
+                              boxShadow: AppShadows.softCard(isDark: isDark),
+                            ),
+                            child: Row(
+                              children: [
+                                IconButton.filledTonal(
+                                  tooltip: 'Gửi Sticker Rù Rì',
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: isDark
+                                        ? const Color(0xFF1F3E3B)
+                                        : AppColors.healingTealSoft,
+                                    foregroundColor: isDark
+                                        ? const Color(0xFF63E6D1)
+                                        : AppColors.healingTealDeep,
+                                    minimumSize: const Size(40, 40),
+                                    padding: const EdgeInsets.all(9),
                                   ),
-                                  onSubmitted: _send,
+                                  onPressed: () => showRuriStickerPickerSheet(
+                                    context,
+                                    onSelectSticker: _sendSticker,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.emoji_emotions_outlined,
+                                    size: 20,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              IconButton.filled(
-                                tooltip: 'Gửi tin nhắn',
-                                style: IconButton.styleFrom(
-                                  backgroundColor: AppColors.healingTeal,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.all(13),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _msgCtrl,
+                                    textInputAction: TextInputAction.send,
+                                    minLines: 1,
+                                    maxLines: 3,
+                                    decoration: InputDecoration(
+                                      hintText:
+                                          'Tâm sự cùng ${appState.companionPref.nickname}...',
+                                      filled: false,
+                                      isDense: true,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 10,
+                                      ),
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                    ),
+                                    onSubmitted: _send,
+                                  ),
                                 ),
-                                onPressed: () => _send(_msgCtrl.text),
-                                icon: const Icon(Icons.send_rounded),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                IconButton.filled(
+                                  tooltip: 'Gửi tin nhắn',
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: AppColors.healingTeal,
+                                    foregroundColor: Colors.white,
+                                    minimumSize: const Size(42, 42),
+                                    padding: const EdgeInsets.all(10),
+                                  ),
+                                  onPressed: () => _send(_msgCtrl.text),
+                                  icon: const Icon(
+                                    Icons.arrow_upward_rounded,
+                                    size: 20,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -784,9 +1081,14 @@ class _StudentHomeAndChatScreenState
               ),
             ),
             if (showSidePanel) ...[
-              const VerticalDivider(width: 1),
+              Container(
+                width: 1,
+                color: isDark
+                    ? const Color(0xFF23373D)
+                    : AppColors.healingBorder,
+              ),
               SizedBox(
-                width: 320,
+                width: 316,
                 child: _buildDesktopCompanionSidePanel(appState),
               ),
             ],
@@ -801,26 +1103,39 @@ class _StudentHomeAndChatScreenState
     String qr, {
     bool compact = false,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     final lower = qr.toLowerCase();
     final isUrgent =
         lower.contains('hỗ trợ an toàn') || lower.contains('khẩn cấp');
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         visualDensity: VisualDensity.compact,
-        foregroundColor: isUrgent ? AppColors.riskHigh : AppColors.healingTeal,
-        backgroundColor: isUrgent ? AppColors.riskHighBg : Colors.white,
+        minimumSize: const Size(44, 34),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 12 : 14,
+          vertical: 6,
+        ),
+        foregroundColor: isUrgent
+            ? AppColors.riskHigh
+            : (isDark ? const Color(0xFF63E6D1) : AppColors.healingTealDeep),
+        backgroundColor: isUrgent
+            ? (isDark ? const Color(0xFF3E1820) : AppColors.riskHighBg)
+            : (isDark ? const Color(0xFF17272C) : Colors.white),
         side: BorderSide(
-          color: isUrgent ? AppColors.riskHigh : AppColors.healingTeal,
+          color: isUrgent
+              ? AppColors.riskHigh.withValues(alpha: 0.7)
+              : (isDark
+                  ? const Color(0xFF284249)
+                  : cs.primary.withValues(alpha: 0.3)),
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: const StadiumBorder(),
       ),
       onPressed: () => _handleQuickReply(context, qr),
       child: Text(
         qr,
         style: TextStyle(
-          fontSize: compact ? 12.2 : 12.8,
+          fontSize: compact ? 12 : 12.5,
           fontWeight: isUrgent ? FontWeight.w700 : FontWeight.w600,
         ),
       ),
@@ -835,53 +1150,142 @@ class _StudentHomeAndChatScreenState
     required double bubbleMaxWidth,
     required MindCheckAppState appState,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final userSticker = isUser
+        ? (RuriStickerCatalog.byId(msg.stickerId) ??
+            RuriStickerCatalog.extractStickerFromText(msg.text))
+        : null;
+    final aiSticker =
+        !isUser ? RuriStickerCatalog.pickForAssistantMessage(msg) : null;
+
     final bubble = Container(
       margin: const EdgeInsets.symmetric(vertical: 5),
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
       constraints: BoxConstraints(maxWidth: bubbleMaxWidth),
       decoration: BoxDecoration(
+        gradient: isUser && msg.state != 'failed'
+            ? const LinearGradient(
+                colors: [Color(0xFF30AB9D), Color(0xFF249084)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
         color: isUser
-            ? (msg.state == 'failed'
-                ? AppColors.riskCritical
-                : AppColors.healingTeal)
-            : (isSafety ? AppColors.riskHighBg : Colors.white),
+            ? (msg.state == 'failed' ? AppColors.riskCritical : null)
+            : (isSafety
+                ? (isDark ? const Color(0xFF3A161D) : AppColors.riskHighBg)
+                : (isDark ? const Color(0xFF17262B) : Colors.white)),
         border: isUser
             ? null
             : Border.all(
                 color: isSafety
                     ? const Color(0xFFFCA5A5)
-                    : AppColors.healingBorder,
+                    : (isDark
+                        ? const Color(0xFF263B42)
+                        : AppColors.healingBorder),
               ),
-        boxShadow: isUser
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.025),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+        boxShadow: isUser ? null : AppShadows.softCard(isDark: isDark),
         borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(20),
-          topRight: const Radius.circular(20),
-          bottomLeft: Radius.circular(isUser ? 20 : 6),
-          bottomRight: Radius.circular(isUser ? 6 : 20),
+          topLeft: const Radius.circular(22),
+          topRight: const Radius.circular(22),
+          bottomLeft: Radius.circular(isUser ? 22 : 7),
+          bottomRight: Radius.circular(isUser ? 7 : 22),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          isUser
-              ? Text(msg.text, style: TextStyle(
-              color: isUser ? Colors.white : AppColors.slateText,
-              fontSize: 14.6,
-              height: 1.48,
-            ))
-              : RichChatText(text: msg.text, baseStyle: TextStyle(
-              color: isUser ? Colors.white : AppColors.slateText,
-              fontSize: 14.6,
-              height: 1.48,
-            )),
+          if (userSticker != null) ...[
+            Center(
+              child: RuriStickerView(
+                sticker: userSticker,
+                size: 112,
+                radius: 18,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  userSticker.label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ] else if (isUser)
+            Text(
+              msg.text,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14.5,
+                height: 1.48,
+              ),
+            )
+          else ...[
+            if (aiSticker != null) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  RuriStickerView(
+                    sticker: aiSticker,
+                    size: 54,
+                    radius: 16,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSafety
+                            ? Colors.white.withValues(alpha: isDark ? 0.14 : 0.7)
+                            : (isDark
+                                ? const Color(0xFF1F3E3B)
+                                : AppColors.healingTealSoft),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        aiSticker.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: isSafety
+                              ? AppColors.riskHigh
+                              : (isDark
+                                  ? const Color(0xFF63E6D1)
+                                  : AppColors.healingTealDeep),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+            RichChatText(
+              text: msg.text,
+              baseStyle: TextStyle(
+                color: cs.onSurface,
+                fontSize: 14.5,
+                height: 1.5,
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -892,18 +1296,18 @@ class _StudentHomeAndChatScreenState
                     isSafety
                         ? '🛡️ Hỗ trợ An toàn Khẩn cấp'
                         : '✨ ${_cleanTopicLabel(msg.providerBadge, appState.companionPref.nickname)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10.5,
-                      color: AppColors.portalMutedText,
+                      color: cs.onSurfaceVariant,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const Text(
+                Text(
                   ' • ',
                   style: TextStyle(
                     fontSize: 10.5,
-                    color: AppColors.portalMutedText,
+                    color: cs.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -911,7 +1315,7 @@ class _StudentHomeAndChatScreenState
                 _formatTime(msg.createdAt),
                 style: TextStyle(
                   fontSize: 10.5,
-                  color: isUser ? Colors.white70 : AppColors.portalMutedText,
+                  color: isUser ? Colors.white70 : cs.onSurfaceVariant,
                 ),
               ),
             ],
@@ -957,21 +1361,20 @@ class _StudentHomeAndChatScreenState
             children: [
               Padding(
                 padding: const EdgeInsets.only(bottom: 6, right: 8),
-                child: CircleAvatar(
-                  radius: 14,
-                  backgroundColor: isSafety
-                      ? AppColors.riskHighBg
-                      : AppColors.healingTealSoft,
-                  child: Icon(
-                    isSafety
-                        ? Icons.health_and_safety_rounded
-                        : Icons.spa_rounded,
-                    size: 16,
-                    color: isSafety
-                        ? AppColors.riskHigh
-                        : AppColors.healingTeal,
-                  ),
-                ),
+                child: isSafety
+                    ? const CircleAvatar(
+                        radius: 14,
+                        backgroundColor: AppColors.riskHighBg,
+                        child: Icon(
+                          Icons.health_and_safety_rounded,
+                          size: 16,
+                          color: AppColors.riskHigh,
+                        ),
+                      )
+                    : const RuriMascotAvatar(
+                        size: 28,
+                        isCircle: true,
+                      ),
               ),
               Flexible(child: bubble),
             ],
@@ -1101,7 +1504,34 @@ class _StudentHomeAndChatScreenState
               ],
             ),
           ),
-        if (msg.suggestedAction == 'open_safety_support')
+        if (!isUser && msg.scheduleProposals.isNotEmpty)
+          ...msg.scheduleProposals.map(
+            (prop) => ScheduleProposalCard(
+              proposal: prop,
+              calendarMode: appState.calendarStatus.calendarMode,
+              onConfirm: (edited) => ref
+                  .read(mindCheckProvider.notifier)
+                  .confirmScheduleProposal(
+                    messageId: msg.messageId,
+                    editedProposal: edited,
+                  ),
+              onDismiss: () => ref
+                  .read(mindCheckProvider.notifier)
+                  .dismissScheduleProposal(
+                    messageId: msg.messageId,
+                    proposalId: prop.proposalId,
+                  ),
+            ),
+          ),
+        if (!isUser &&
+            msg.softNudge != null &&
+            msg.suggestedAction != 'open_safety_support' &&
+            msg.suggestedAction != 'suggest_screening')
+          SoftNudgeChipBar(
+            nudge: msg.softNudge!,
+            onNavigateTab: widget.onNavigateTab,
+          ),
+        if (msg.suggestedAction == 'open_safety_support' || msg.crisisTriggered)
           Padding(
             padding: const EdgeInsets.only(bottom: 8, left: 36, top: 4),
             child: Wrap(
@@ -1113,14 +1543,16 @@ class _StudentHomeAndChatScreenState
                     backgroundColor: AppColors.riskHigh,
                     foregroundColor: Colors.white,
                   ),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const SafetySupportScreen(),
-                    ),
-                  ),
-                  icon: const Icon(Icons.emergency_rounded),
-                  label: const Text('Mở Hỗ trợ An toàn & Khẩn cấp'),
+                  onPressed: () =>
+                      launchSafeEmergencyCall(context, '115', 'Cấp cứu 115'),
+                  icon: const Icon(Icons.call_rounded),
+                  label: const Text('Gọi 115'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () =>
+                      launchSafeEmergencyCall(context, '111', 'Tổng đài 111'),
+                  icon: const Icon(Icons.support_agent_rounded),
+                  label: const Text('Gọi 111'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => widget.onNavigateTab(3),
@@ -1135,12 +1567,14 @@ class _StudentHomeAndChatScreenState
   }
 
   Widget _buildDesktopCompanionSidePanel(MindCheckAppState appState) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     final completedActs = appState.dailyActivities
         .where((a) => a.status == 'completed')
         .length;
 
     return Container(
-      color: Colors.white,
+      color: isDark ? const Color(0xFF132024) : AppColors.healingCanvas,
       padding: const EdgeInsets.all(18),
       child: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -1148,45 +1582,70 @@ class _StudentHomeAndChatScreenState
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.healingTeal, Color(0xFF399E96)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+              color: isDark
+                  ? const Color(0xFF1B3433)
+                  : AppColors.healingTealSoft,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF28504D)
+                    : const Color(0xFFC9EFE5),
               ),
-              borderRadius: BorderRadius.circular(18),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Không gian của ${appState.companionPref.userPronoun}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
+                Row(
+                  children: [
+                    RuriStickerView.byId('nhay_mat', size: 46, radius: 14),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Góc nhỏ của ${appState.companionPref.userPronoun}',
+                            style: TextStyle(
+                              color: isDark
+                                  ? const Color(0xFFEAF7F5)
+                                  : AppColors.studentInk,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Check-in: ${appState.moodEntries.length} • CBT: $completedActs/${appState.dailyActivities.length}',
+                            style: TextStyle(
+                              color: cs.onSurfaceVariant,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Check-in tuần: ${appState.moodEntries.length} lần • Bài tập CBT: $completedActs/${appState.dailyActivities.length}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: 10,
+                    vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
+                    color: isDark
+                        ? Colors.black.withValues(alpha: 0.22)
+                        : Colors.white.withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   child: Text(
-                    'Bảo vệ khẩn cấp: ${appState.emergencyShareMode.displayLabel}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                    '🛡️ ${appState.emergencyShareMode.displayLabel}',
+                    style: TextStyle(
+                      color: isDark
+                          ? const Color(0xFF63E6D1)
+                          : AppColors.healingTealDeep,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -1195,44 +1654,69 @@ class _StudentHomeAndChatScreenState
           ),
           const SizedBox(height: 12),
           Card(
-            color: AppColors.healingCanvas,
+            margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
-              leading: const Icon(
-                Icons.spa_outlined,
-                color: AppColors.healingTeal,
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF1F3E3B)
+                      : AppColors.healingTealSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.spa_outlined,
+                  color: cs.primary,
+                  size: 19,
+                ),
               ),
               title: const Text(
-                'Bài tập Thở & CBT 5 phút',
+                'Thở & CBT 5 phút',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
               ),
-              subtitle: const Text('Thở hộp 4-4-4-4 • CBT • Grounding'),
+              subtitle: const Text(
+                'Thở hộp 4-4-4-4 • Grounding',
+                style: TextStyle(fontSize: 12),
+              ),
               onTap: () => widget.onNavigateTab(1),
             ),
           ),
-          const SizedBox(height: 8),
           Card(
-            color: AppColors.healingCanvas,
+            margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
-              leading: const Icon(
-                Icons.assignment_turned_in_outlined,
-                color: AppColors.healingAccentAmber,
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF3A2A1E)
+                      : AppColors.healingPeachSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.assignment_turned_in_outlined,
+                  color: AppColors.healingPeachAccent,
+                  size: 19,
+                ),
               ),
               title: const Text(
                 'Sàng lọc tự nguyện',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
               ),
-              subtitle: const Text('PHQ-9 • GAD-7 • DASS-21'),
+              subtitle: const Text(
+                'PHQ-9 • GAD-7 • DASS-21',
+                style: TextStyle(fontSize: 12),
+              ),
               onTap: () => widget.onNavigateTab(2),
             ),
           ),
-          const Divider(height: 28),
+          const Divider(height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Expanded(
                 child: Text(
                   'Trí nhớ AI đang bật',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1243,23 +1727,50 @@ class _StudentHomeAndChatScreenState
             ],
           ),
           if (appState.memories.isEmpty)
-            const Text(
-              'Chưa có thông tin nào được lưu. AI chỉ ghi nhớ khi bạn bấm cho phép.',
-              style: TextStyle(fontSize: 12, color: AppColors.portalMutedText),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF17262B)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF23373D)
+                      : AppColors.healingBorder,
+                ),
+              ),
+              child: Row(
+                children: [
+                  RuriStickerView.byId('chup_anh', size: 36, radius: 10),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Chưa lưu mục nào. Rù Rì chỉ nhớ khi bạn đồng ý nhé.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             )
           else
             ...appState.memories.map(
-              (m) => Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                decoration: BoxDecoration(
-                  color: AppColors.healingTealSoft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              (m) => Padding(
+                padding: const EdgeInsets.only(bottom: 6),
                 child: ListTile(
                   dense: true,
+                  tileColor: isDark
+                      ? const Color(0xFF1B3332)
+                      : AppColors.healingTealSoft,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                   title: Text(m.text, style: const TextStyle(fontSize: 12.5)),
                   trailing: IconButton(
-                    icon: const Icon(Icons.close, size: 16),
+                    icon: const Icon(Icons.close_rounded, size: 16),
                     onPressed: () => ref
                         .read(mindCheckProvider.notifier)
                         .deleteApprovedMemory(m.memoryId),
@@ -1337,19 +1848,7 @@ class _CrisisSupportOverlaySheetState
   }
 
   Future<void> _callHotline(SafetyHotlineModel h) async {
-    final dialed = await MindCheckDeviceLauncher.dialEmergencyNumber(h.phone);
-    if (!mounted) return;
-    if (!dialed) {
-      await Clipboard.setData(ClipboardData(text: h.phone));
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Đã sao chép số ${h.phone} (${h.name}). Hãy gọi ngay từ điện thoại của bạn.',
-          ),
-        ),
-      );
-    }
+    await launchSafeEmergencyCall(context, h.phone, h.name);
   }
 
   @override

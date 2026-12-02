@@ -1,0 +1,48 @@
+# MindCheck Campus 4.0 — Render Free Web Service Blueprint
+# Hướng dẫn: Vào https://dashboard.render.com -> New + -> Blueprint -> chọn repo MindCheckCampus.
+# Render sẽ tự động tạo Backend FastAPI (Free Tier) nối với Neon Serverless PostgreSQL.
+
+services:
+  - type: web
+    name: mindcheck-campus-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    region: singapore
+    healthCheckPath: /v1/ping
+    envVars:
+      - key: MINDCHECK_ENV
+        value: production
+      - key: MINDCHECK_SEED_DEMO
+        value: "0"
+      - key: MINDCHECK_REQUIRE_STAFF_BEARER
+        value: "1"
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_FALLBACK_MODELS
+        value: gemini-2.5-flash-lite,gemini-flash-latest
+      - key: CALENDAR_MODE
+        value: sandbox
+      # Cho phép các domain Vercel chính thức & preview gọi API (có thể khóa chặt về 1 domain cụ thể sau khi có URL Vercel)
+      - key: CORS_ALLOW_ORIGINS
+        value: https://mindcheck-campus.vercel.app,https://mindcheck-campus-app.vercel.app
+      - key: CORS_ALLOW_ORIGIN_REGEX
+        value: ^https://.*mindcheck.*\.vercel\.app$
+      # Dán Connection String PostgreSQL 16 từ Neon.tech (ví dụ: postgresql://neondb_owner:...@ep-...ap-southeast-1.aws.neon.tech/neondb?sslmode=require)
+      - key: DATABASE_URL
+        sync: false
+      # Dán khóa Google Gemini API miễn phí từ https://aistudio.google.com/apikey
+      - key: GEMINI_API_KEY
+        sync: false
+      # Tự động sinh mật khẩu mạnh cho 4 tài khoản nhân sự Nhà trường (xem trong tab Environment trên Render)
+      - key: MINDCHECK_CTSV_PASSWORD
+        generateValue: true
+      - key: MINDCHECK_COUNSELOR1_PASSWORD
+        generateValue: true
+      - key: MINDCHECK_COUNSELOR2_PASSWORD
+        generateValue: true
+      - key: MINDCHECK_ADMIN_PASSWORD
+        generateValue: true

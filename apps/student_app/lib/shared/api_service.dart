@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
+import '../core/config/api_config.dart';
 import 'models.dart';
 
 part 'api_v3_extension.dart';
+part 'api_v4_extension.dart';
 
 class ServerHealthStatus {
   final bool reachable;
@@ -24,16 +27,27 @@ class ServerHealthStatus {
 
 class MindCheckApiService {
   late Dio _dio;
-  String _currentBaseUrl = 'http://127.0.0.1:8000/v1';
+  String _currentBaseUrl = MindCheckApiConfig.defaultApiV1Url;
 
   MindCheckApiService() {
     _initDio(_currentBaseUrl);
   }
 
+  bool get _isUnderWidgetTestFakeAsync {
+    try {
+      final bindingName = WidgetsBinding.instance.runtimeType.toString();
+      return bindingName.contains('TestWidgetsFlutterBinding');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool _shouldSkipRemote(BackendEnvironment env) =>
+      env == BackendEnvironment.offlineSimulated || _isUnderWidgetTestFakeAsync;
+
   void _initDio(String baseUrl) {
-    final normalized = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    _currentBaseUrl =
-        normalized.isEmpty ? 'http://127.0.0.1:8000/v1' : normalized;
+    final normalized = MindCheckApiConfig.normalizeToV1(baseUrl);
+    _currentBaseUrl = normalized;
     _dio = Dio(
       BaseOptions(
         baseUrl: _currentBaseUrl,
@@ -41,7 +55,23 @@ class MindCheckApiService {
         receiveTimeout: const Duration(milliseconds: 15000),
         headers: {
           'Content-Type': 'application/json',
-          'X-Client-Platform': 'Flutter-MindCheck-2.0',
+          'X-Client-Platform': 'Flutter-MindCheck-4.0',
+        },
+      ),
+    );
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (_isUnderWidgetTestFakeAsync) {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                type: DioExceptionType.connectionError,
+              ),
+            );
+            return;
+          }
+          handler.next(options);
         },
       ),
     );
@@ -53,8 +83,10 @@ class MindCheckApiService {
 
   void _syncBaseUrl(BackendEnvironment env, String customContaboUrl) {
     final target = env == BackendEnvironment.contaboSingapore
-        ? customContaboUrl.trim()
-        : 'http://127.0.0.1:8000/v1';
+        ? (customContaboUrl.trim().isEmpty
+            ? MindCheckApiConfig.defaultApiV1Url
+            : MindCheckApiConfig.normalizeToV1(customContaboUrl))
+        : MindCheckApiConfig.localApiV1Url;
     if (target.isNotEmpty && target != _currentBaseUrl) {
       updateEndpoint(target);
     }
@@ -85,9 +117,9 @@ class MindCheckApiService {
 
   static const List<String> defaultGeminiModels = [
     'gemini-3-flash-preview',
-    'gemini-2.5-flash',
     'gemini-3.1-flash-lite',
-    'gemini-2.0-flash',
+    'gemini-3.5-flash',
+    'gemini-flash-latest',
   ];
 
   static const List<String> _highRiskWords = [
@@ -234,7 +266,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) {
+    if (_shouldSkipRemote(env)) {
       return const ServerHealthStatus(
         reachable: false,
         latencyMs: 0,
@@ -288,7 +320,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.post(
@@ -311,7 +343,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.post(
@@ -337,7 +369,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.post(
@@ -357,7 +389,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.post(
@@ -379,7 +411,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated || !consentToLink) {
+    if (_shouldSkipRemote(env) || !consentToLink) {
       return null;
     }
     _syncBaseUrl(env, customContaboUrl);
@@ -408,7 +440,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.post(
@@ -438,7 +470,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return false;
+    if (_shouldSkipRemote(env)) return false;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.delete(
@@ -467,7 +499,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final consentId = await createConsentOnServer(
@@ -525,7 +557,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final consentId = await createConsentOnServer(
@@ -573,7 +605,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return false;
+    if (_shouldSkipRemote(env)) return false;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final headers = <String, String>{};
@@ -601,7 +633,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final headers = <String, String>{
@@ -635,7 +667,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.get(
@@ -660,7 +692,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.get('/knowledge-articles');
@@ -680,7 +712,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.get('/safety-hotlines');
@@ -700,7 +732,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final headers = <String, String>{
@@ -730,7 +762,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final headers = <String, String>{
@@ -761,7 +793,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final headers = <String, String>{
@@ -788,7 +820,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.get(
@@ -815,7 +847,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.get(
@@ -842,7 +874,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.get(
@@ -871,7 +903,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.get(
@@ -900,7 +932,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.get(
@@ -929,7 +961,7 @@ class MindCheckApiService {
     required BackendEnvironment env,
     required String customContaboUrl,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return null;
+    if (_shouldSkipRemote(env)) return null;
     _syncBaseUrl(env, customContaboUrl);
     try {
       final resp = await _dio.get(
@@ -973,6 +1005,57 @@ class MindCheckApiService {
     final uPro = pref.userPronoun;
     final aiPro = pref.aiPronoun;
 
+    _syncBaseUrl(env, customContaboUrl);
+
+    final historyPayload = recentMessages
+        .where((m) => m.state == 'delivered' && m.text.trim().isNotEmpty)
+        .take(8)
+        .map((m) => {'role': m.role, 'text': m.text})
+        .toList();
+
+    // Ưu tiên gọi Backend FastAPI (để Lớp 1 Crisis Guardrail, Lớp 2 Calendar & Lớp 3 Passive Assessment luôn thực thi)
+    if (!_isUnderWidgetTestFakeAsync) {
+      try {
+        final response = await _dio.post(
+          '/chats/$chatId/messages',
+          options: Options(
+            receiveTimeout: const Duration(milliseconds: 28000),
+            headers: _buildUserHeaders(
+              authToken: authToken,
+              subjectId: subjectId,
+              extra: {
+                if (geminiApiKey.trim().isNotEmpty)
+                  'X-Gemini-Key': geminiApiKey.trim(),
+              },
+            ),
+          ),
+          data: {
+            'client_message_id': clientMessageId,
+            'text': text,
+            'subject_id': subjectId,
+            'context_opt_in': true,
+            'user_pronoun': pref.userPronoun,
+            'ai_pronoun': pref.aiPronoun,
+            'ai_nickname': pref.nickname,
+            'ai_tone': pref.tone,
+            'chat_mode': chatMode,
+            'approved_memories': memories.map((m) => m.text).toList(),
+            'conversation_history': historyPayload,
+          },
+        );
+        if (response.statusCode == 200 && response.data is Map) {
+          final serverMap = ApiJsonMap.from(response.data as Map);
+          serverMap['reply'] = enforceNonDiagnosticGuardrail(
+            serverMap['reply']?.toString() ?? '',
+            uPro,
+            aiPro,
+          );
+          return serverMap;
+        }
+      } catch (_) {}
+    }
+
+    // Fallback an toàn cục bộ khi mất kết nối tới Backend
     if (isHighRiskText(text)) {
       return {
         'reply':
@@ -985,58 +1068,12 @@ class MindCheckApiService {
           'Đặt lịch với Tư vấn viên trường',
         ],
         'suggested_action': 'open_safety_support',
+        'crisis_triggered': true,
         'memory_proposal': null,
+        'schedule_proposals': const [],
         'provider_badge': 'Cơ chế an toàn 2 lớp • Safety Guardrail',
       };
     }
-
-    _syncBaseUrl(env, customContaboUrl);
-
-    final historyPayload = recentMessages
-        .where((m) => m.state == 'delivered' && m.text.trim().isNotEmpty)
-        .take(8)
-        .map((m) => {'role': m.role, 'text': m.text})
-        .toList();
-
-    // Ưu tiên gọi Backend FastAPI
-    try {
-      final response = await _dio.post(
-        '/chats/$chatId/messages',
-        options: Options(
-          receiveTimeout: const Duration(milliseconds: 28000),
-          headers: _buildUserHeaders(
-            authToken: authToken,
-            subjectId: subjectId,
-            extra: {
-              if (geminiApiKey.trim().isNotEmpty)
-                'X-Gemini-Key': geminiApiKey.trim(),
-            },
-          ),
-        ),
-        data: {
-          'client_message_id': clientMessageId,
-          'text': text,
-          'subject_id': subjectId,
-          'context_opt_in': true,
-          'user_pronoun': pref.userPronoun,
-          'ai_pronoun': pref.aiPronoun,
-          'ai_nickname': pref.nickname,
-          'ai_tone': pref.tone,
-          'chat_mode': chatMode,
-          'approved_memories': memories.map((m) => m.text).toList(),
-          'conversation_history': historyPayload,
-        },
-      );
-      if (response.statusCode == 200 && response.data is Map) {
-        final serverMap = ApiJsonMap.from(response.data as Map);
-        serverMap['reply'] = enforceNonDiagnosticGuardrail(
-          serverMap['reply']?.toString() ?? '',
-          uPro,
-          aiPro,
-        );
-        return serverMap;
-      }
-    } catch (_) {}
 
     // Gọi Google Gemini API trực tiếp nếu người dùng điền API Key trên App
     final trimmedKey = geminiApiKey.trim();
@@ -1338,7 +1375,7 @@ class MindCheckApiService {
     required String customContaboUrl,
     Map<String, String>? headers,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return;
+    if (_shouldSkipRemote(env)) return;
     _syncBaseUrl(env, customContaboUrl);
     try {
       await _dio.post(
@@ -1356,7 +1393,7 @@ class MindCheckApiService {
     required String customContaboUrl,
     Map<String, String>? headers,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return;
+    if (_shouldSkipRemote(env)) return;
     _syncBaseUrl(env, customContaboUrl);
     try {
       await _dio.put(
@@ -1374,7 +1411,7 @@ class MindCheckApiService {
     required String customContaboUrl,
     Map<String, String>? headers,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return;
+    if (_shouldSkipRemote(env)) return;
     _syncBaseUrl(env, customContaboUrl);
     try {
       await _dio.patch(
@@ -1392,7 +1429,7 @@ class MindCheckApiService {
     Map<String, String>? headers,
     Map<String, dynamic>? queryParameters,
   }) async {
-    if (env == BackendEnvironment.offlineSimulated) return;
+    if (_shouldSkipRemote(env)) return;
     _syncBaseUrl(env, customContaboUrl);
     try {
       await _dio.delete(

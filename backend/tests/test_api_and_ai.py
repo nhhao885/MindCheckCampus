@@ -36,6 +36,10 @@ class MindCheckBackendApiAndAiTests(unittest.IsolatedAsyncioTestCase):
         await self.client.aclose()
 
     async def test_01_health_security_headers_and_catalogs(self):
+        ping_resp = await self.client.get("/v1/ping")
+        self.assertEqual(ping_resp.status_code, 200)
+        self.assertEqual(ping_resp.json()["status"], "awake")
+
         resp = await self.client.get("/v1/health")
         self.assertEqual(resp.status_code, 200)
         data = resp.json()

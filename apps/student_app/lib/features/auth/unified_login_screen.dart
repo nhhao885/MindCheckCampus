@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
 import '../../app/theme.dart';
+import '../../core/widgets/ux_components.dart';
 import '../../shared/campus_catalog.dart';
 
 class UnifiedLoginScreen extends ConsumerStatefulWidget {
@@ -119,6 +120,8 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
   }
 
   Widget _buildTopBar() {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
@@ -126,43 +129,72 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
       ),
       child: Row(
         children: [
-          const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.school_rounded,
-                color: AppColors.healingTeal,
-                size: 20,
-              ),
-              SizedBox(width: 6),
-              Text(
-                CampusCatalog.schoolShortName,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.slateText,
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF1F3E3B)
+                        : AppColors.healingTealSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.school_rounded,
+                    color: cs.primary,
+                    size: 18,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    CampusCatalog.schoolShortName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const Spacer(),
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-            ),
-            onPressed: widget.onOpenSafetySupport,
-            icon: const Icon(
-              Icons.emergency_rounded,
-              color: AppColors.riskHigh,
-              size: 17,
-            ),
-            label: const Text(
-              'Hỗ trợ khẩn cấp 115 / 111',
-              style: TextStyle(
+          const SizedBox(width: 6),
+          Flexible(
+            fit: FlexFit.loose,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                backgroundColor: isDark
+                    ? const Color(0xFF3E1820)
+                    : const Color(0xFFFFEFEF),
+                side: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF7F2936)
+                      : const Color(0xFFFECACA),
+                ),
+                shape: const StadiumBorder(),
+                visualDensity: VisualDensity.compact,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              ),
+              onPressed: widget.onOpenSafetySupport,
+              icon: const Icon(
+                Icons.emergency_rounded,
                 color: AppColors.riskHigh,
-                fontWeight: FontWeight.w700,
-                fontSize: 12.5,
+                size: 15,
+              ),
+              label: const Text(
+                'Hỗ trợ khẩn cấp 115 / 111',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.riskHigh,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11.8,
+                ),
               ),
             ),
           ),
@@ -172,98 +204,113 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
   }
 
   Widget _buildCompactBrandHeader() {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       children: [
-        Container(
-          width: 58,
-          height: 58,
-          decoration: BoxDecoration(
-            color: AppColors.healingTeal,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: const Icon(
-            Icons.psychology_alt_rounded,
-            color: Colors.white,
-            size: 34,
-          ),
-        ),
+        const RuriMascotAvatar(size: 78, radius: 24, showBorder: true),
         const SizedBox(height: AppSpacing.md),
-        const Text(
-          'MindCheck Campus',
+        Text(
+          'Rù Rì',
           style: TextStyle(
-            fontSize: 24,
+            fontSize: 26,
             fontWeight: FontWeight.w800,
-            color: AppColors.slateText,
+            letterSpacing: -0.3,
+            color: cs.onSurface,
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Nền tảng đồng hành sức khỏe tinh thần sinh viên & hỗ trợ học đường',
+        Text(
+          'Người bạn đồng hành sức khỏe tinh thần sinh viên & hỗ trợ học đường',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: AppColors.portalMutedText),
+          style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
         ),
       ],
     );
   }
 
   Widget _buildHeroPanel() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xxl),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.healingTeal, AppColors.portalNavy],
+        gradient: LinearGradient(
+          colors: isDark
+              ? const [Color(0xFF1A3636), Color(0xFF152429)]
+              : const [AppColors.healingTealSoft, AppColors.healingWarmSand],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(
+          color: isDark ? const Color(0xFF284D4C) : const Color(0xFFD0F0E7),
+        ),
+        boxShadow: AppShadows.softCard(isDark: isDark),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.psychology_alt_rounded, color: Colors.white, size: 36),
-              SizedBox(width: 12),
-              Text(
-                'MindCheck Campus',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                ),
+              const RuriMascotAvatar(size: 56, radius: 18, showBorder: true),
+              const SizedBox(width: 14),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Rù Rì',
+                    style: TextStyle(
+                      color: cs.onSurface,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  Text(
+                    'Không gian dịu nhẹ cho sinh viên',
+                    style: TextStyle(
+                      color: cs.primary,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             'Không gian đồng hành sức khỏe tinh thần & học tập an toàn dành cho sinh viên và đội ngũ hỗ trợ nhà trường.',
             style: TextStyle(
-              color: Colors.white,
-              fontSize: 16,
+              color: cs.onSurface,
+              fontSize: 15.5,
               height: 1.5,
               fontWeight: FontWeight.w500,
             ),
           ),
-          SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.xl),
           _HeroFeatureRow(
             icon: Icons.favorite_outline_rounded,
             title: 'Dành cho Sinh viên',
             subtitle:
                 'Trợ lý AI đa chủ đề, nhật ký cảm xúc hằng ngày, sàng lọc tự nguyện & đặt lịch chuyên gia.',
+            isDark: isDark,
           ),
-          SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.md),
           _HeroFeatureRow(
             icon: Icons.support_agent_rounded,
             title: 'Phòng Tư vấn Tâm lý',
             subtitle:
                 'Tiếp nhận hỗ trợ khẩn cấp kịp thời, quản lý lịch hẹn 1-1 và khung giờ trực chuyên môn.',
+            isDark: isDark,
           ),
-          SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.md),
           _HeroFeatureRow(
             icon: Icons.bar_chart_rounded,
             title: 'Phòng Quản lý Sinh viên & Quản trị',
             subtitle:
                 'Báo cáo xu hướng ẩn danh toàn trường, tách biệt hoàn toàn khỏi dữ liệu cá nhân sinh viên.',
+            isDark: isDark,
           ),
         ],
       ),
@@ -271,19 +318,17 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
   }
 
   Widget _buildAuthCard() {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.healingBorder),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: Theme.of(context).cardTheme.color ?? cs.surface,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+          color: isDark ? const Color(0xFF23373D) : AppColors.healingBorder,
+        ),
+        boxShadow: AppShadows.softCard(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -313,11 +358,11 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
           Text(
             _isSignupMode
                 ? 'Tạo tài khoản Sinh viên mới'
-                : 'Đăng nhập MindCheck Campus',
-            style: const TextStyle(
+                : 'Đăng nhập Rù Rì',
+            style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w800,
-              color: AppColors.slateText,
+              color: cs.onSurface,
             ),
           ),
           const SizedBox(height: 4),
@@ -325,9 +370,9 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
             _isSignupMode
                 ? 'Sử dụng email sinh viên ${CampusCatalog.studentEmailDomain} để đăng ký.'
                 : 'Đăng nhập bằng email sinh viên hoặc mã tài khoản cán bộ nhà trường.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
-              color: AppColors.portalMutedText,
+              color: cs.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -465,25 +510,30 @@ class _HeroFeatureRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
+  final bool isDark;
 
   const _HeroFeatureRow({
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.isDark = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(10),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.12)
+                : Colors.white.withValues(alpha: 0.85),
+            borderRadius: BorderRadius.circular(13),
           ),
-          child: Icon(icon, color: Colors.white, size: 20),
+          child: Icon(icon, color: cs.primary, size: 20),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -492,8 +542,8 @@ class _HeroFeatureRow extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: cs.onSurface,
                   fontWeight: FontWeight.w700,
                   fontSize: 14,
                 ),
@@ -502,7 +552,7 @@ class _HeroFeatureRow extends StatelessWidget {
               Text(
                 subtitle,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
+                  color: cs.onSurfaceVariant,
                   fontSize: 12.5,
                   height: 1.4,
                 ),

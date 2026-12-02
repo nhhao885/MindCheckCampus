@@ -1,0 +1,8 @@
+{
+  "buildCommand": "tr -d '\\r' < vercel-build.sh | bash",
+  "outputDirectory": "build/web",
+  "installCommand": "echo 'Skip npm install for Flutter Web'",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

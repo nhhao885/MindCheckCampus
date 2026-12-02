@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/state_provider.dart';
 import '../../app/theme.dart';
+import '../../core/widgets/ruri_stickers.dart';
 import '../../shared/api_service.dart';
 import '../../shared/local_preferences.dart';
 import '../../shared/models.dart';
@@ -97,28 +98,37 @@ class _SupportAndCounselingHubScreenState
       return b.status == _myBookingFilter;
     }).toList();
 
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: double.infinity),
+        constraints: const BoxConstraints(maxWidth: 800),
         child: ListView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(16),
+          cacheExtent: 1200,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           children: [
-            // Banner Hỗ trợ Khẩn cấp S21
+            // Banner Hỗ trợ Khẩn cấp S21 (dịu mắt nhưng nổi bật dễ chạm)
             Card(
-              color: AppColors.riskHighBg,
+              color: isDark ? const Color(0xFF3A161D) : const Color(0xFFFFF1F2),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-                side: const BorderSide(color: Color(0xFFFCA5A5)),
+                borderRadius: BorderRadius.circular(24),
+                side: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF7F2936)
+                      : const Color(0xFFFECDD3),
+                ),
               ),
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(18),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final isNarrow = constraints.maxWidth < 460;
                     final actionBtn = FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.riskHigh,
+                        shape: const StadiumBorder(),
                       ),
                       onPressed: () => Navigator.push(
                         context,
@@ -130,7 +140,7 @@ class _SupportAndCounselingHubScreenState
                       label: const Text('Xem ngay'),
                     );
 
-                    const textBlock = Column(
+                    final textBlock = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
@@ -138,13 +148,19 @@ class _SupportAndCounselingHubScreenState
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 15,
-                            color: AppColors.riskCritical,
+                            color: isDark
+                                ? const Color(0xFFFFB4B4)
+                                : AppColors.riskCritical,
                           ),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Text(
                           'Xem hướng dẫn an toàn tức thì & gọi nhanh 115 / 111 (không yêu cầu đăng nhập hay làm bài test).',
-                          style: TextStyle(fontSize: 12.8, color: AppColors.slateText),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     );
@@ -153,15 +169,15 @@ class _SupportAndCounselingHubScreenState
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.emergency_rounded,
                                 color: AppColors.riskHigh,
                                 size: 26,
                               ),
-                              SizedBox(width: 10),
+                              const SizedBox(width: 10),
                               Expanded(child: textBlock),
                             ],
                           ),
@@ -179,7 +195,7 @@ class _SupportAndCounselingHubScreenState
                           size: 28,
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(child: textBlock),
+                        Expanded(child: textBlock),
                         const SizedBox(width: 12),
                         actionBtn,
                       ],
@@ -188,7 +204,7 @@ class _SupportAndCounselingHubScreenState
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
             // Form đặt lịch S23
             Card(
@@ -197,21 +213,36 @@ class _SupportAndCounselingHubScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Đặt lịch hẹn với Chuyên gia Tư vấn Tâm lý của Trường',
-                      style: TextStyle(
-                        fontSize: 17.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.slateText,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Buổi trò chuyện 1-1 hoàn toàn bảo mật. Chỉ thông tin bạn điền bên dưới mới được gửi cho chuyên gia bạn chọn.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.portalMutedText,
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        RuriStickerView.byId('che_o', size: 54, radius: 16),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Đặt lịch hẹn với Chuyên gia Tư vấn Tâm lý của Trường (S23)',
+                                style: TextStyle(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: cs.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Buổi trò chuyện 1-1 hoàn toàn bảo mật. Chỉ thông tin bạn điền bên dưới mới được gửi cho chuyên gia bạn chọn.',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  height: 1.4,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 14),
                     DropdownButtonFormField<String>(
@@ -512,12 +543,24 @@ class _SupportAndCounselingHubScreenState
             ),
             const SizedBox(height: 8),
             if (filteredMyBookings.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'Bạn chưa có lịch hẹn tư vấn nào. Khi bạn gửi yêu cầu đặt lịch ở trên, trạng thái phản hồi từ chuyên gia sẽ hiển thị tại đây.',
-                    style: TextStyle(color: AppColors.portalMutedText),
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: [
+                      RuriStickerView.byId('an_banh', size: 52, radius: 14),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Bạn chưa có lịch hẹn tư vấn nào. Khi bạn gửi yêu cầu đặt lịch ở trên, trạng thái phản hồi từ chuyên gia sẽ hiển thị tại đây.',
+                          style: TextStyle(
+                            color: cs.onSurfaceVariant,
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -768,6 +811,7 @@ class SafetySupportScreen extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: ListView(
+          cacheExtent: 1200,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(16),
             children: [
@@ -855,7 +899,7 @@ class SafetySupportScreen extends ConsumerWidget {
                         ),
                       const Divider(height: 24),
                       Text(
-                        'Cơ chế bảo vệ hiện tại (${appState.emergencyShareMode.displayLabel}): MindCheck Campus KHÔNG thay thế dịch vụ cấp cứu 115. Khi phát hiện tín hiệu nguy cấp, hệ thống chỉ gửi phiếu cảnh báo đến Chuyên viên tâm lý trực ca theo đúng mức độ riêng tư bạn đã chọn trong Onboarding/Cài đặt.',
+                        'Cơ chế bảo vệ hiện tại (${appState.emergencyShareMode.displayLabel}): Rù Rì KHÔNG thay thế dịch vụ cấp cứu 115. Khi phát hiện tín hiệu nguy cấp, hệ thống chỉ gửi phiếu cảnh báo đến Chuyên viên tâm lý trực ca theo đúng mức độ riêng tư bạn đã chọn trong Onboarding/Cài đặt.',
                         style: const TextStyle(
                           fontSize: 12.5,
                           color: AppColors.portalMutedText,

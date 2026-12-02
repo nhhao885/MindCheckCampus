@@ -1,6 +1,7 @@
--- MindCheck Campus — PostgreSQL 16 Dual-Schema Architecture (19 Tables)
+-- MindCheck Campus — PostgreSQL 16 Dual-Schema Architecture (22 Tables)
 CREATE SCHEMA IF NOT EXISTS identity_vault;
 CREATE SCHEMA IF NOT EXISTS anon_clinical;
+DROP TABLE IF EXISTS identity_vault.emergency_preferences;
 SET search_path TO identity_vault, anon_clinical, public;
 
 -- Table: anon_clinical.activity_progress
@@ -235,6 +236,64 @@ CREATE TABLE IF NOT EXISTS identity_vault.user_accounts (
                 created_at TEXT NOT NULL
             );
 
+-- Table: identity_vault.calendar_integrations
+CREATE TABLE IF NOT EXISTS identity_vault.calendar_integrations (
+                user_id TEXT PRIMARY KEY,
+                provider TEXT NOT NULL DEFAULT 'sandbox',
+                calendar_email TEXT DEFAULT '',
+                encrypted_access_token TEXT DEFAULT '',
+                encrypted_refresh_token TEXT DEFAULT '',
+                token_expiry TEXT DEFAULT '',
+                scopes TEXT DEFAULT '',
+                sync_status TEXT NOT NULL DEFAULT 'sandbox_active',
+                consent_id TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+-- Table: identity_vault.student_schedule_events
+CREATE TABLE IF NOT EXISTS identity_vault.student_schedule_events (
+                event_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                proposal_id TEXT DEFAULT '',
+                title TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'study',
+                start_time TEXT NOT NULL,
+                end_time TEXT NOT NULL,
+                reminder_minutes INTEGER NOT NULL DEFAULT 30,
+                notes TEXT DEFAULT '',
+                sync_mode TEXT NOT NULL DEFAULT 'sandbox',
+                external_event_id TEXT DEFAULT '',
+                google_calendar_deeplink TEXT DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'scheduled',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+-- Table: anon_clinical.passive_mood_assessments
+CREATE TABLE IF NOT EXISTS anon_clinical.passive_mood_assessments (
+                assessment_id TEXT PRIMARY KEY,
+                subject_id TEXT NOT NULL,
+                session_id TEXT DEFAULT '',
+                window_days INTEGER NOT NULL DEFAULT 14,
+                signal_turns_count INTEGER NOT NULL DEFAULT 0,
+                phq9_est INTEGER NOT NULL DEFAULT 0,
+                phq9_level TEXT NOT NULL DEFAULT 'minimal',
+                gad7_est INTEGER NOT NULL DEFAULT 0,
+                gad7_level TEXT NOT NULL DEFAULT 'minimal',
+                dass21_depression_est INTEGER NOT NULL DEFAULT 0,
+                dass21_depression_level TEXT NOT NULL DEFAULT 'normal',
+                dass21_anxiety_est INTEGER NOT NULL DEFAULT 0,
+                dass21_anxiety_level TEXT NOT NULL DEFAULT 'normal',
+                dass21_stress_est INTEGER NOT NULL DEFAULT 0,
+                dass21_stress_level TEXT NOT NULL DEFAULT 'normal',
+                confidence TEXT NOT NULL DEFAULT 'low',
+                detected_signals_json TEXT NOT NULL DEFAULT '[]',
+                recommended_nudge TEXT NOT NULL DEFAULT 'none',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
 -- Performance Indexes
 CREATE INDEX IF NOT EXISTS idx_pg_mood_subject_time ON anon_clinical.mood_entries (subject_id, recorded_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pg_screen_fac_status ON anon_clinical.screening_sessions (faculty, academic_year, status);
@@ -242,3 +301,5 @@ CREATE INDEX IF NOT EXISTS idx_pg_chat_session_time ON anon_clinical.chat_messag
 CREATE INDEX IF NOT EXISTS idx_pg_booking_counselor ON identity_vault.counseling_requests (counselor_id, status);
 CREATE INDEX IF NOT EXISTS idx_pg_crisis_status_time ON identity_vault.crisis_alerts (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pg_audit_time ON identity_vault.audit_events (timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_pg_schedule_user_start ON identity_vault.student_schedule_events (user_id, start_time ASC);
+CREATE INDEX IF NOT EXISTS idx_pg_passive_subject_time ON anon_clinical.passive_mood_assessments (subject_id, updated_at DESC);

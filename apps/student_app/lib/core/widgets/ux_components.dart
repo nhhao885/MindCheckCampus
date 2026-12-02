@@ -1158,3 +1158,64 @@ class WeeklyTrendMiniChart extends StatelessWidget {
     );
   }
 }
+
+
+/// Hình đại diện linh vật Rù Rì (hiển thị sắc nét trên AppBar, Login, Onboarding & Chat)
+class RuriMascotAvatar extends StatelessWidget {
+  final double size;
+  final double radius;
+  final bool isCircle;
+  final bool showBorder;
+
+  const RuriMascotAvatar({
+    super.key,
+    this.size = 40,
+    this.radius = 12,
+    this.isCircle = false,
+    this.showBorder = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderRadius =
+        isCircle ? BorderRadius.circular(size / 2) : BorderRadius.circular(radius);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: const Color(0xFFBDF7EA),
+        borderRadius: borderRadius,
+        border: showBorder
+            ? Border.all(
+                color: isDark
+                    ? const Color(0xFF4FD5C1).withValues(alpha: 0.55)
+                    : const Color(0xFF9DE6D6),
+                width: 2.0,
+              )
+            : null,
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF289D8F).withValues(alpha: isDark ? 0.22 : 0.14),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: Image.asset(
+          'assets/images/ruri_avatar.png',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Icon(
+            Icons.pets_rounded,
+            size: size * 0.56,
+            color: const Color(0xFF289D8F),
+          ),
+        ),
+      ),
+    );
+  }
+}
