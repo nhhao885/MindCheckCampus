@@ -32,9 +32,6 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Setup Flutter 3.44.0
         uses: subosito/flutter-action@v2
         with:
@@ -54,6 +51,7 @@ jobs:
           EFFECTIVE_API_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || 'https://mindcheck-campus-api.onrender.com' }}
           GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2"
         run: |
+          flutter --version
           flutter pub get
           flutter build apk --release \
             --dart-define=API_BASE_URL="${EFFECTIVE_API_URL}" \
