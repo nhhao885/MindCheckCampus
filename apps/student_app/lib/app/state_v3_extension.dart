@@ -258,13 +258,43 @@ extension MindCheckNotifierV3 on MindCheckNotifier {
     );
   }
 
+  void enterAnonymousGuestOnboarding() {
+    final newGuestId = 'guest_${_uuid.v4().substring(0, 6)}';
+    final newSubjectId = 'sub_guest_${_uuid.v4().substring(0, 8)}';
+    _setState(
+      _currentState.copyWith(
+        clearStaffSession: true,
+        clearAuth: true,
+        isLinkedAccount: false,
+        guestId: newGuestId,
+        subjectId: newSubjectId,
+        hasAcceptedPrivacy: false,
+      ),
+    );
+  }
+
   Future<void> completeStudentOnboarding({
     required EmergencyShareMode emergencyShareMode,
     String emergencyContact = '',
   }) async {
-    final subj = _currentState.subjectId ??
+    var subj = _currentState.subjectId ??
         _currentState.guestId ??
         'sub_${_uuid.v4().substring(0, 8)}';
+    var activeGuestId = _currentState.guestId;
+    var activeAuthToken = _currentState.authToken;
+
+    if (_currentState.userId == null) {
+      final serverGuest = await _api.createGuestSessionOnServer(
+        env: _currentState.backendEnv,
+        customContaboUrl: _currentState.contaboBaseUrl,
+      );
+      if (mounted && serverGuest != null) {
+        activeGuestId = serverGuest['guest_id']?.toString() ?? activeGuestId;
+        subj = serverGuest['subject_id']?.toString() ?? subj;
+        activeAuthToken = serverGuest['access_token']?.toString() ?? activeAuthToken;
+      }
+    }
+
     final now = DateTime.now();
     final privacyConsent = ConsentRecord(
       consentId: 'con_${_uuid.v4().substring(0, 6)}',
@@ -281,7 +311,9 @@ extension MindCheckNotifierV3 on MindCheckNotifier {
 
     _setState(
       _currentState.copyWith(
+        guestId: activeGuestId,
         subjectId: subj,
+        authToken: activeAuthToken,
         hasAcceptedPrivacy: true,
         emergencyShareMode: emergencyShareMode,
         emergencyContactInfo:
@@ -298,7 +330,7 @@ extension MindCheckNotifierV3 on MindCheckNotifier {
       subjectId: subj,
       purpose: 'privacy_policy',
       decision: 'accepted',
-      authToken: _currentState.authToken,
+      authToken: activeAuthToken,
       env: _currentState.backendEnv,
       customContaboUrl: _currentState.contaboBaseUrl,
     );
@@ -306,7 +338,7 @@ extension MindCheckNotifierV3 on MindCheckNotifier {
       subjectId: subj,
       shareMode: emergencyShareMode,
       emergencyContact: emergencyContact,
-      authToken: _currentState.authToken,
+      authToken: activeAuthToken,
       env: _currentState.backendEnv,
       customContaboUrl: _currentState.contaboBaseUrl,
     );

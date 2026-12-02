@@ -57,10 +57,10 @@ export const FloatingNavbar: React.FC<FloatingNavbarProps> = ({
             Ẩn danh
           </a>
           <a
-            href="#campus"
+            href="#start"
             className="rounded-full px-3 py-1.5 text-stickerHalo/90 hover:bg-white/10 hover:text-ruri-butter transition-colors"
           >
-            Nhà trường
+            Tải App
           </a>
         </div>
 

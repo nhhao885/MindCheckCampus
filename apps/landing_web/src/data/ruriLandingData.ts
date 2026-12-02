@@ -40,19 +40,51 @@ export interface FaqItem {
   tilt: string;
 }
 
-const _rawStudentUrl = (import.meta.env.VITE_STUDENT_APP_URL || 'http://localhost:8080')
-  .trim()
-  .replace(/\/+$/, '');
+const DEFAULT_STUDENT_APP_URL = 'https://mindcheckcampus-studentapp.vercel.app';
+const DEFAULT_API_BASE_URL = 'https://mindcheck-campus-api.onrender.com';
+const DEFAULT_RELEASES_PAGE_URL =
+  'https://github.com/nhhao885/MindCheckCampus/releases/latest';
+const DEFAULT_ANDROID_APK_URL =
+  'https://github.com/nhhao885/MindCheckCampus/releases/latest/download/MindCheckCampus-Android.apk';
+const DEFAULT_WINDOWS_ZIP_URL =
+  'https://github.com/nhhao885/MindCheckCampus/releases/latest/download/MindCheckCampus-Windows-x64.zip';
+
+function normalizeExternalUrl(raw: string | undefined, fallback: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('/')) return trimmed.replace(/\/+$/, '') || '/';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed.replace(/\/+$/, '');
+  return `https://${trimmed.replace(/^\/+/, '').replace(/\/+$/, '')}`;
+}
+
+const _rawStudentUrl = normalizeExternalUrl(
+  import.meta.env.VITE_STUDENT_APP_URL,
+  DEFAULT_STUDENT_APP_URL,
+);
+
+const _rawSchoolPortalUrl = (import.meta.env.VITE_SCHOOL_PORTAL_URL || '').trim()
+  ? normalizeExternalUrl(import.meta.env.VITE_SCHOOL_PORTAL_URL, `${_rawStudentUrl}/#/portal`)
+  : `${_rawStudentUrl}/#/portal`;
 
 export const APP_LINKS = {
   studentWebUrl: _rawStudentUrl,
-  schoolPortalUrl: (import.meta.env.VITE_SCHOOL_PORTAL_URL || '').trim() || `${_rawStudentUrl}/#/portal`,
-  androidApkUrl: (import.meta.env.VITE_ANDROID_APK_URL || '').trim() || '#start',
-  windowsZipUrl: (import.meta.env.VITE_WINDOWS_ZIP_URL || '').trim(),
-  apiBaseUrl: (import.meta.env.VITE_API_BASE_URL || '')
-    .trim()
-    .replace(/\/+$/, '')
-    .replace(/\/v1$/, ''),
+  schoolPortalUrl: _rawSchoolPortalUrl,
+  releasesPageUrl: normalizeExternalUrl(
+    import.meta.env.VITE_APP_DOWNLOAD_URL,
+    DEFAULT_RELEASES_PAGE_URL,
+  ),
+  androidApkUrl: normalizeExternalUrl(
+    import.meta.env.VITE_ANDROID_APK_URL,
+    DEFAULT_ANDROID_APK_URL,
+  ),
+  windowsZipUrl: normalizeExternalUrl(
+    import.meta.env.VITE_WINDOWS_ZIP_URL,
+    DEFAULT_WINDOWS_ZIP_URL,
+  ),
+  apiBaseUrl: normalizeExternalUrl(
+    import.meta.env.VITE_API_BASE_URL,
+    DEFAULT_API_BASE_URL,
+  ).replace(/\/v1$/, ''),
 };
 
 /**

@@ -16,6 +16,7 @@ API_URL="${API_BASE_URL:-${MINDCHECK_API_URL:-}}"
 echo "Building MindCheck Campus Flutter Web (API_BASE_URL=${API_URL:-same-origin})..."
 
 flutter build web --release \
+  --no-web-resources-cdn \
   --dart-define=API_BASE_URL="${API_URL}" \
   --dart-define=MINDCHECK_PRODUCTION=true \
   --dart-define=MINDCHECK_SEED_DEMO=false

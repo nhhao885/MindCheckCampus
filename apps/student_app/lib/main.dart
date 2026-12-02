@@ -56,6 +56,12 @@ class MindCheckCampusApp extends ConsumerWidget {
         isPortal: isPortal,
       ),
       home: const RootWorkspaceSwitcher(),
+      onGenerateRoute: (_) => MaterialPageRoute(
+        builder: (_) => const RootWorkspaceSwitcher(),
+      ),
+      onUnknownRoute: (_) => MaterialPageRoute(
+        builder: (_) => const RootWorkspaceSwitcher(),
+      ),
     );
   }
 }

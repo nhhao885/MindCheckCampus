@@ -1,46 +1,155 @@
 <!DOCTYPE html>
-<html>
+<html lang="vi">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Rù Rì — Người bạn đồng hành tâm lý sinh viên ẩn danh định hướng CBT &amp; Cổng tư vấn học đường.">
+  <meta name="description" content="MindCheck Campus &amp; Mèo Rù Rì — Người bạn đồng hành tâm lý sinh viên ẩn danh định hướng CBT.">
+  <meta name="theme-color" content="#fcfbf7">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Rù Rì">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Rù Rì — Người bạn đồng hành sinh viên</title>
+  <title>Rù Rì — MindCheck Campus</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, #fcfbf7 0%, #f1fbf7 60%, #fff9ea 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #1b1b1b;
+    }
+
+    #ruri-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      background: linear-gradient(180deg, #fcfbf7 0%, #f1fbf7 60%, #fff9ea 100%);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    #ruri-splash.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .ruri-splash-card {
+      max-width: 340px;
+      width: 100%;
+      background: #ffffff;
+      border: 2.5px solid #1b1b1b;
+      border-radius: 28px;
+      padding: 28px 24px;
+      box-shadow: 0 8px 0 rgba(27, 27, 27, 0.12);
+    }
+
+    .ruri-splash-icon {
+      width: 84px;
+      height: 84px;
+      border-radius: 22px;
+      border: 2.5px solid #1b1b1b;
+      background: #c9f2e3;
+      object-fit: cover;
+      animation: ruri-bob 1.8s ease-in-out infinite;
+    }
+
+    .ruri-splash-title {
+      margin: 16px 0 6px;
+      font-size: 20px;
+      font-weight: 800;
+      color: #1b1b1b;
+    }
+
+    .ruri-splash-sub {
+      margin: 0 0 18px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #4b5563;
+      font-weight: 600;
+    }
+
+    .ruri-progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e8f5ef;
+      border: 2px solid #1b1b1b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .ruri-progress-bar {
+      width: 42%;
+      height: 100%;
+      background: #289d8f;
+      border-radius: 999px;
+      animation: ruri-slide 1.3s ease-in-out infinite;
+    }
+
+    @keyframes ruri-bob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @keyframes ruri-slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(260%); }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="ruri-splash" role="status" aria-live="polite">
+    <div class="ruri-splash-card">
+      <img class="ruri-splash-icon" src="icons/Icon-192.png" alt="Mèo Rù Rì" />
+      <h1 class="ruri-splash-title">Rù Rì đang mở góc nhỏ...</h1>
+      <p class="ruri-splash-sub">
+        Đang tải ứng dụng MindCheck Campus. Lần đầu mở trên trình duyệt sẽ mất khoảng vài giây nhé!
+      </p>
+      <div class="ruri-progress-track">
+        <div class="ruri-progress-bar"></div>
+      </div>
+    </div>
+  </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <script>
+    (function () {
+      function hideSplash() {
+        var el = document.getElementById('ruri-splash');
+        if (el && !el.classList.contains('hidden')) {
+          el.classList.add('hidden');
+          setTimeout(function () {
+            if (el && el.parentNode) el.parentNode.removeChild(el);
+          }, 420);
+        }
+      }
+      window.addEventListener('flutter-first-frame', hideSplash, { once: true });
+      var observer = new MutationObserver(function () {
+        if (document.querySelector('flutter-view, flt-glass-pane')) {
+          setTimeout(hideSplash, 250);
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

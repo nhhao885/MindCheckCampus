@@ -500,6 +500,46 @@ class _UnifiedLoginScreenState extends ConsumerState<UnifiedLoginScreen> {
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
           ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(child: Divider(color: cs.outlineVariant)),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    'hoặc',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(child: Divider(color: cs.outlineVariant)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton.icon(
+            onPressed: _isSubmitting
+                ? null
+                : () {
+                    ref
+                        .read(mindCheckProvider.notifier)
+                        .enterAnonymousGuestOnboarding();
+                  },
+            icon: const Icon(Icons.visibility_off_outlined),
+            label: const Text(
+              'Dùng thử ẩn danh ngay',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+            ),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
+            ),
+          ),
         ],
       ),
     );

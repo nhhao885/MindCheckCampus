@@ -3,9 +3,12 @@ import {
   AlertTriangle,
   Download,
   ExternalLink,
+  Globe,
   Heart,
+  Monitor,
   PhoneCall,
   Plus,
+  Smartphone,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -15,30 +18,37 @@ import { WavyButterDivider } from './DoodleElements';
 
 interface FaqAndCtaFooterProps {
   onLaunchStudentApp: () => void;
-  onOpenSchoolPortal: () => void;
   onOpenSafetyModal: () => void;
 }
 
 export const FaqAndCtaFooter: React.FC<FaqAndCtaFooterProps> = ({
   onLaunchStudentApp,
-  onOpenSchoolPortal,
   onOpenSafetyModal,
 }) => {
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [headpatIdx, setHeadpatIdx] = useState<number | null>(null);
   const [showApkGuide, setShowApkGuide] = useState(false);
 
-  const qrTargetUrl =
+  const hasDirectApk = Boolean(
+    APP_LINKS.androidApkUrl &&
+      APP_LINKS.androidApkUrl !== '#start' &&
+      /^https?:\/\//i.test(APP_LINKS.androidApkUrl)
+  );
+  const [qrMode, setQrMode] = useState<'apk' | 'web'>(hasDirectApk ? 'apk' : 'web');
+
+  const webTargetUrl =
     typeof window !== 'undefined' && APP_LINKS.studentWebUrl.startsWith('/')
       ? `${window.location.origin}${APP_LINKS.studentWebUrl}`
       : APP_LINKS.studentWebUrl;
+
+  const qrTargetUrl = qrMode === 'apk' && hasDirectApk ? APP_LINKS.androidApkUrl : webTargetUrl;
 
   const handleHeadpat = () => {
     setHeadpatIdx((prev) => (prev === null ? 0 : (prev + 1) % WARM_HEADPAT_NOTES.length));
   };
 
   const handleApkClick = () => {
-    if (APP_LINKS.androidApkUrl && APP_LINKS.androidApkUrl !== '#start') {
+    if (hasDirectApk) {
       window.open(APP_LINKS.androidApkUrl, '_blank', 'noopener,noreferrer');
     } else {
       setShowApkGuide(true);
@@ -127,44 +137,127 @@ export const FaqAndCtaFooter: React.FC<FaqAndCtaFooterProps> = ({
               </h2>
 
               <p className="text-base sm:text-lg text-ink/80 dark:text-stickerHalo/85 max-w-xl mx-auto lg:mx-0">
-                Trò chuyện ẩn danh ngay trên trình duyệt mà không cần tạo tài khoản, hoặc cài ứng
-                dụng lên điện thoại để mang góc nhỏ bình yên theo bên mình.
+                Chọn cách dùng thuận tiện nhất cho bạn — hoàn toàn miễn phí cho sinh viên, hỗ trợ
+                vào trò chuyện ẩn danh ngay không cần đăng ký:
               </p>
 
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-2">
+              {/* 3 Lựa chọn nổi bật: Web ngay · Android APK · Windows ZIP */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-left">
                 <button
                   type="button"
                   onClick={onLaunchStudentApp}
-                  className="sticker-pill inline-flex items-center gap-2.5 rounded-full bg-ruri-coral px-7 py-4 font-hand text-xl sm:text-2xl text-ink"
+                  className="sticker-card rounded-2xl bg-ruri-coral p-4 text-ink flex flex-col justify-between gap-2 hover:-translate-y-0.5 transition-transform"
                 >
-                  <Sparkles className="h-6 w-6 stroke-[2.4]" />
-                  <span>Trò chuyện ẩn danh ngay</span>
+                  <div className="flex items-center justify-between">
+                    <span className="h-9 w-9 rounded-xl bg-white border-2 border-ink flex items-center justify-center">
+                      <Globe className="h-4 w-4 stroke-[2.4]" />
+                    </span>
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold border border-ink">
+                      Nhanh nhất
+                    </span>
+                  </div>
+                  <div>
+                    <p className="font-hand text-xl font-bold leading-tight">Dùng Web ngay</p>
+                    <p className="text-xs font-semibold text-ink/85 mt-0.5">
+                      Mở trên trình duyệt mọi máy, không cần cài đặt
+                    </p>
+                  </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleApkClick}
-                  className="sticker-pill inline-flex items-center gap-2 rounded-full bg-ruri-leaf px-5 py-3.5 font-hand text-lg sm:text-xl text-ink rotate-1"
+                  className="sticker-card rounded-2xl bg-ruri-leaf p-4 text-ink flex flex-col justify-between gap-2 hover:-translate-y-0.5 transition-transform"
                 >
-                  <Download className="h-5 w-5 stroke-[2.4]" />
-                  <span>Tải ứng dụng Android (.APK)</span>
+                  <div className="flex items-center justify-between">
+                    <span className="h-9 w-9 rounded-xl bg-white border-2 border-ink flex items-center justify-center">
+                      <Smartphone className="h-4 w-4 stroke-[2.4]" />
+                    </span>
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold border border-ink">
+                      .APK
+                    </span>
+                  </div>
+                  <div>
+                    <p className="font-hand text-xl font-bold leading-tight">Tải Android</p>
+                    <p className="text-xs font-semibold text-ink/85 mt-0.5">
+                      Cài trực tiếp lên điện thoại Android miễn phí
+                    </p>
+                  </div>
                 </button>
 
-                {APP_LINKS.windowsZipUrl && (
+                {APP_LINKS.windowsZipUrl ? (
                   <a
                     href={APP_LINKS.windowsZipUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="sticker-pill inline-flex items-center gap-2 rounded-full bg-ruri-sky px-5 py-3.5 font-hand text-lg sm:text-xl text-ink -rotate-1"
+                    className="sticker-card rounded-2xl bg-ruri-sky p-4 text-ink flex flex-col justify-between gap-2 hover:-translate-y-0.5 transition-transform"
                   >
-                    <Download className="h-5 w-5 stroke-[2.4]" />
-                    <span>Tải bản Windows (.ZIP)</span>
+                    <div className="flex items-center justify-between">
+                      <span className="h-9 w-9 rounded-xl bg-white border-2 border-ink flex items-center justify-center">
+                        <Monitor className="h-4 w-4 stroke-[2.4]" />
+                      </span>
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold border border-ink">
+                        .ZIP
+                      </span>
+                    </div>
+                    <div>
+                      <p className="font-hand text-xl font-bold leading-tight">Tải Windows</p>
+                      <p className="text-xs font-semibold text-ink/85 mt-0.5">
+                        Giải nén và chạy ngay trên máy tính Windows
+                      </p>
+                    </div>
                   </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onLaunchStudentApp}
+                    className="sticker-card rounded-2xl bg-ruri-sky p-4 text-ink flex flex-col justify-between gap-2 hover:-translate-y-0.5 transition-transform"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="h-9 w-9 rounded-xl bg-white border-2 border-ink flex items-center justify-center">
+                        <Sparkles className="h-4 w-4 stroke-[2.4]" />
+                      </span>
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold border border-ink">
+                        PC / Mac
+                      </span>
+                    </div>
+                    <div>
+                      <p className="font-hand text-xl font-bold leading-tight">Mở bản Máy tính</p>
+                      <p className="text-xs font-semibold text-ink/85 mt-0.5">
+                        Trải nghiệm đầy đủ trên màn hình rộng
+                      </p>
+                    </div>
+                  </button>
                 )}
               </div>
 
+              {/* Hướng dẫn cài đặt APK ngắn gọn 3 bước */}
+              <div className="rounded-2xl bg-white/90 dark:bg-ruri-nightCard border-2 border-dashed border-ink dark:border-stickerHalo/60 p-4 text-left space-y-1.5">
+                <p className="font-hand text-lg font-bold text-ink dark:text-stickerHalo flex items-center gap-1.5">
+                  <Download className="h-4 w-4 stroke-[2.5] text-ruri-teal" />
+                  <span>Hướng dẫn cài Android (.APK) nhanh trong 3 bước:</span>
+                </p>
+                <ol className="list-decimal list-inside text-xs sm:text-sm font-semibold text-ink/85 dark:text-stickerHalo/85 space-y-1">
+                  <li>
+                    Bấm <strong>Tải Android</strong> (hoặc quét mã QR bên cạnh) để tải tệp{' '}
+                    <code className="rounded bg-ruri-butter/80 px-1 py-0.5 text-ink font-mono text-[11px]">
+                      MindCheckCampus-Android.apk
+                    </code>
+                    .
+                  </li>
+                  <li>
+                    Mở tệp vừa tải trong mục <strong>Tải xuống</strong>; nếu máy hỏi quyền, bật{' '}
+                    <strong>Cho phép cài đặt từ nguồn này</strong>.
+                  </li>
+                  <li>
+                    Nhấn <strong>Cài đặt</strong> và mở ứng dụng <strong>Rù Rì</strong> → bấm{' '}
+                    <strong>Dùng thử ẩn danh ngay</strong> hoặc đăng ký tài khoản sinh viên.
+                  </li>
+                </ol>
+              </div>
+
               {/* 4 Viên thuốc cam kết nghiêng nhẹ giống hệt bố cục cuối trang Memodory */}
-              <div className="pt-5 flex flex-wrap items-center justify-center lg:justify-start gap-3">
+              <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-3">
                 <span className="sticker-pill rounded-full bg-ruri-sky px-4 py-1.5 font-hand text-sm sm:text-base text-ink -rotate-2">
                   Miễn phí cho sinh viên
                 </span>
@@ -172,7 +265,7 @@ export const FaqAndCtaFooter: React.FC<FaqAndCtaFooterProps> = ({
                   Ẩn danh ngay không cần MSSV
                 </span>
                 <span className="sticker-pill rounded-full bg-ruri-leaf px-4 py-1.5 font-hand text-sm sm:text-base text-ink -rotate-1">
-                  Đa nền tảng Web & Android
+                  Đa nền tảng Web · Android · Windows
                 </span>
                 <span className="sticker-pill rounded-full bg-ruri-butter px-4 py-1.5 font-hand text-sm sm:text-base text-ink rotate-2">
                   Tách biệt dữ liệu 2 lớp
@@ -180,11 +273,39 @@ export const FaqAndCtaFooter: React.FC<FaqAndCtaFooterProps> = ({
               </div>
             </div>
 
-            {/* Cột phải: Thẻ Sticker Xanh Da Trời nghiêng nhẹ chứa mã QR thật + Rù Rì đeo kính râm */}
+            {/* Cột phải: Thẻ Sticker Xanh Da Trời chứa mã QR chuyển đổi 2 chế độ (Tải APK / Mở Web) */}
             <div className="lg:col-span-5 flex justify-center">
               <div className="relative max-w-xs w-full">
                 <div className="sticker-card rounded-[2rem] bg-ruri-sky p-6 text-center text-ink rotate-2">
-                  <p className="font-hand text-2xl leading-snug">Đang ngồi máy tính hả?</p>
+                  <p className="font-hand text-2xl leading-snug">Quét QR trên điện thoại</p>
+
+                  {/* Nút chuyển đổi 2 chế độ QR: Tải APK Android / Mở bản Web */}
+                  <div className="mt-2.5 inline-flex items-center rounded-full bg-white/85 p-1 border-2 border-ink gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setQrMode('apk')}
+                      disabled={!hasDirectApk}
+                      className={`rounded-full px-3 py-1 text-xs font-extrabold transition-colors ${
+                        qrMode === 'apk' && hasDirectApk
+                          ? 'bg-ink text-stickerHalo'
+                          : 'text-ink/80 hover:bg-ruri-leaf/60 disabled:opacity-40'
+                      }`}
+                    >
+                      📱 Tải APK
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQrMode('web')}
+                      className={`rounded-full px-3 py-1 text-xs font-extrabold transition-colors ${
+                        qrMode === 'web' || !hasDirectApk
+                          ? 'bg-ink text-stickerHalo'
+                          : 'text-ink/80 hover:bg-ruri-butter/70'
+                      }`}
+                    >
+                      🌐 Mở Web
+                    </button>
+                  </div>
+
                   <div className="mt-3 mx-auto inline-block rounded-2xl bg-white p-4 border-[2.5px] border-ink shadow-sm">
                     <QRCodeSVG
                       value={qrTargetUrl}
@@ -201,7 +322,9 @@ export const FaqAndCtaFooter: React.FC<FaqAndCtaFooterProps> = ({
                     />
                   </div>
                   <p className="mt-3 font-hand text-base sm:text-lg text-ink/90 leading-snug">
-                    Lấy điện thoại quét cái này, Rù Rì chạy qua màn hình nhỏ liền nè!
+                    {qrMode === 'apk' && hasDirectApk
+                      ? 'Quét để tải thẳng tệp cài đặt Android (.APK) về điện thoại nhé!'
+                      : 'Quét để mở ngay Rù Rì trên trình duyệt điện thoại không cần cài đặt!'}
                   </p>
                 </div>
 
@@ -329,14 +452,13 @@ export const FaqAndCtaFooter: React.FC<FaqAndCtaFooterProps> = ({
                   <span>Web App Sinh viên</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={onOpenSchoolPortal}
+                <a
+                  href="#start"
                   className="underline decoration-2 underline-offset-4 hover:text-ruri-tealDeep inline-flex items-center gap-1"
                 >
-                  <span>Cổng Nhà trường</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </button>
+                  <span>Tải APK / Windows</span>
+                  <Download className="h-3.5 w-3.5" />
+                </a>
                 <button
                   type="button"
                   onClick={onOpenSafetyModal}

@@ -44,10 +44,6 @@ export const App: React.FC = () => {
     window.open(APP_LINKS.studentWebUrl, '_blank', 'noopener,noreferrer');
   };
 
-  const handleOpenSchoolPortal = () => {
-    window.open(APP_LINKS.schoolPortalUrl, '_blank', 'noopener,noreferrer');
-  };
-
   const handleScrollToQr = () => {
     const el = document.getElementById('start');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -79,10 +75,9 @@ export const App: React.FC = () => {
         />
         <StickerGallerySection />
         <StackedFeaturesSection />
-        <PrivacyAndCampusSection onOpenSchoolPortal={handleOpenSchoolPortal} />
+        <PrivacyAndCampusSection />
         <FaqAndCtaFooter
           onLaunchStudentApp={handleLaunchStudentApp}
-          onOpenSchoolPortal={handleOpenSchoolPortal}
           onOpenSafetyModal={() => setSafetyModalOpen(true)}
         />
       </main>

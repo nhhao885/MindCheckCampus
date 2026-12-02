@@ -1,13 +1,7 @@
 import React, { useState } from 'react';
 import { Building2, EyeOff, KeyRound, Lock, ShieldAlert, Trash2, Users } from 'lucide-react';
 
-interface PrivacyAndCampusSectionProps {
-  onOpenSchoolPortal: () => void;
-}
-
-export const PrivacyAndCampusSection: React.FC<PrivacyAndCampusSectionProps> = ({
-  onOpenSchoolPortal,
-}) => {
+export const PrivacyAndCampusSection: React.FC = () => {
   const [groupSize, setGroupSize] = useState<number>(8);
   const [activeRole, setActiveRole] = useState<'ctsv' | 'counselor' | 'admin'>('ctsv');
   const minThreshold = 10;
@@ -139,17 +133,9 @@ export const PrivacyAndCampusSection: React.FC<PrivacyAndCampusSectionProps> = (
                   Dành cho Nhà trường & Hội đồng chuyên môn
                 </span>
                 <h2 className="font-hand text-3xl sm:text-4xl text-ink dark:text-stickerHalo">
-                  Cổng Nhà trường: Đồng hành vĩ mô nhưng khóa chặt đời tư cá nhân
+                  Cơ chế phân quyền Nhà trường: Đồng hành vĩ mô nhưng khóa chặt đời tư cá nhân
                 </h2>
               </div>
-
-              <button
-                type="button"
-                onClick={onOpenSchoolPortal}
-                className="sticker-pill self-start md:self-auto rounded-full bg-ruri-butter px-4 py-2 text-xs sm:text-sm font-extrabold text-ink shrink-0"
-              >
-                Mở Cổng Nhà trường →
-              </button>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
