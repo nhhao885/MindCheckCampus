@@ -51,8 +51,8 @@ class MindCheckApiService {
     _dio = Dio(
       BaseOptions(
         baseUrl: _currentBaseUrl,
-        connectTimeout: const Duration(milliseconds: 8000),
-        receiveTimeout: const Duration(milliseconds: 15000),
+        connectTimeout: const Duration(milliseconds: 20000),
+        receiveTimeout: const Duration(milliseconds: 30000),
         headers: {
           'Content-Type': 'application/json',
           'X-Client-Platform': 'Flutter-MindCheck-4.0',
@@ -117,9 +117,19 @@ class MindCheckApiService {
 
   static const List<String> defaultGeminiModels = [
     'gemini-3-flash-preview',
-    'gemini-3.1-flash-lite',
-    'gemini-3.5-flash',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash',
     'gemini-flash-latest',
+  ];
+
+  static const List<String> _funFactsVi = [
+    'Bạch tuộc có tới 3 trái tim và 9 bộ não (1 não chính và 8 cụm thần kinh ở từng xúc tu), lại còn có máu màu xanh dương nữa đó!',
+    'Mật ong tự nhiên gần như không bao giờ bị hỏng — các nhà khảo cổ từng tìm thấy hũ mật ong hơn 3.000 năm tuổi ở Ai Cập mà vẫn còn ăn được luôn!',
+    'Trên sao Kim, một ngày tự quay quanh trục (khoảng 243 ngày Trái Đất) còn dài hơn cả một năm quay quanh Mặt Trời (khoảng 225 ngày) đó!',
+    'Rái cá biển thường nắm tay nhau khi ngủ trôi trên mặt nước để không bị sóng đánh lạc mất bạn mình — dễ thương cực kỳ luôn ha!',
+    'Mèo nhà có thể tạo ra hơn 100 âm thanh khác nhau, và tiếng kêu "rù rì" ở tần số 25–50 Hz được nghiên cứu là giúp con người dịu nhịp tim và thư giãn hơn đó!',
+    'Chuối thực ra thuộc nhóm quả mọng (berry) theo thực vật học, trong khi dâu tây lại không phải — nghe hơi bất ngờ nhưng hoàn toàn có thật nha!',
   ];
 
   static const List<String> _highRiskWords = [
@@ -1015,33 +1025,35 @@ class MindCheckApiService {
 
     // Ưu tiên gọi Backend FastAPI (để Lớp 1 Crisis Guardrail, Lớp 2 Calendar & Lớp 3 Passive Assessment luôn thực thi)
     if (!_isUnderWidgetTestFakeAsync) {
+      final requestPayload = {
+        'client_message_id': clientMessageId,
+        'text': text,
+        'subject_id': subjectId,
+        'context_opt_in': true,
+        'user_pronoun': pref.userPronoun,
+        'ai_pronoun': pref.aiPronoun,
+        'ai_nickname': pref.nickname,
+        'ai_tone': pref.tone,
+        'chat_mode': chatMode,
+        'approved_memories': memories.map((m) => m.text).toList(),
+        'conversation_history': historyPayload,
+      };
+      final requestOptions = Options(
+        receiveTimeout: const Duration(milliseconds: 45000),
+        headers: _buildUserHeaders(
+          authToken: authToken,
+          subjectId: subjectId,
+          extra: {
+            if (geminiApiKey.trim().isNotEmpty)
+              'X-Gemini-Key': geminiApiKey.trim(),
+          },
+        ),
+      );
       try {
         final response = await _dio.post(
           '/chats/$chatId/messages',
-          options: Options(
-            receiveTimeout: const Duration(milliseconds: 28000),
-            headers: _buildUserHeaders(
-              authToken: authToken,
-              subjectId: subjectId,
-              extra: {
-                if (geminiApiKey.trim().isNotEmpty)
-                  'X-Gemini-Key': geminiApiKey.trim(),
-              },
-            ),
-          ),
-          data: {
-            'client_message_id': clientMessageId,
-            'text': text,
-            'subject_id': subjectId,
-            'context_opt_in': true,
-            'user_pronoun': pref.userPronoun,
-            'ai_pronoun': pref.aiPronoun,
-            'ai_nickname': pref.nickname,
-            'ai_tone': pref.tone,
-            'chat_mode': chatMode,
-            'approved_memories': memories.map((m) => m.text).toList(),
-            'conversation_history': historyPayload,
-          },
+          options: requestOptions,
+          data: requestPayload,
         );
         if (response.statusCode == 200 && response.data is Map) {
           final serverMap = ApiJsonMap.from(response.data as Map);
@@ -1051,6 +1063,29 @@ class MindCheckApiService {
             aiPro,
           );
           return serverMap;
+        }
+      } on DioException catch (e) {
+        // Tự động phục hồi nếu chatId cũ trùng với phiên của người dùng khác (403 FORBIDDEN_CROSS_USER_ACCESS)
+        if (e.response?.statusCode == 403) {
+          final recoveredChatId =
+              'chat_${DateTime.now().millisecondsSinceEpoch}_${subjectId.hashCode.abs() % 10000}';
+          try {
+            final retryResp = await _dio.post(
+              '/chats/$recoveredChatId/messages',
+              options: requestOptions,
+              data: requestPayload,
+            );
+            if (retryResp.statusCode == 200 && retryResp.data is Map) {
+              final serverMap = ApiJsonMap.from(retryResp.data as Map);
+              serverMap['reply'] = enforceNonDiagnosticGuardrail(
+                serverMap['reply']?.toString() ?? '',
+                uPro,
+                aiPro,
+              );
+              serverMap['_recovered_session_id'] = recoveredChatId;
+              return serverMap;
+            }
+          } catch (_) {}
         }
       } catch (_) {}
     }
@@ -1219,7 +1254,7 @@ class MindCheckApiService {
           'proposal_id': 'prop_${DateTime.now().millisecondsSinceEpoch}',
           'candidate_text': 'Đang có áp lực liên quan đến chuyện gia đình.',
         },
-        'provider_badge': 'MindCheck • Gia đình & Quan hệ (Dự phòng)',
+        'provider_badge': 'MindCheck • Gia đình & Quan hệ',
       };
     }
 
@@ -1227,17 +1262,60 @@ class MindCheckApiService {
         .any((w) => unaccented.contains(w))) {
       return {
         'reply':
-            'Hiện $aiPro chưa kết nối trực tiếp dữ liệu dự báo thời tiết thời gian thực (và đang chạy dự phòng cục bộ). '
-            '${uPro.capitalizeFirst()} kiểm tra nhanh ứng dụng Thời tiết và mang theo áo mưa gọn nhé — bấm biểu tượng đám mây phía trên để chọn Local FastAPI + Gemini API Key là $aiPro sẽ trả lời đa chủ đề thông minh hơn nhiều đó!',
+            '${aiPro.capitalizeFirst()} chưa xem trực tiếp cảm biến thời tiết khu vực của $uPro được, nên $uPro xem nhanh ứng dụng Thời tiết trên máy cho chính xác nhất nhé! '
+            'Nếu trời hay chuyển mưa bất chợt, nhớ bỏ sẵn một chiếc áo mưa gọn hoặc ô nhỏ trong balo cho yên tâm nha.',
         'topic_label': 'Đời sống hằng ngày',
         'quick_replies': [
           'Gợi ý hoạt động nếu trời mưa',
           'Giúp mình lên kế hoạch tuần này',
-          'Tán gẫu chủ đề khác nhé',
+          'Kể một sự thật thú vị giúp mình đỡ chán',
         ],
         'suggested_action': null,
         'memory_proposal': null,
-        'provider_badge': 'MindCheck • Đời sống (Dự phòng)',
+        'provider_badge': 'MindCheck • Đời sống hằng ngày',
+      };
+    }
+
+    if (const ['su that thu vi', 'do chan', 'fun fact', 'co the ban chua biet', 'ke chuyen vui', 'truyen cuoi', 'hai huoc']
+        .any((w) => unaccented.contains(w))) {
+      final factIdx =
+          (DateTime.now().millisecondsSinceEpoch + recentMessages.length) %
+              _funFactsVi.length;
+      final fact = _funFactsVi[factIdx];
+      return {
+        'reply':
+            'Để $aiPro (${pref.nickname}) kể $uPro nghe một sự thật siêu thú vị nha: $fact\n'
+            '${uPro.capitalizeFirst()} muốn nghe thêm một sự thật nữa hay tụi mình bàn chuyện phim/đồ ăn cho vui nè?',
+        'topic_label': 'Giải trí & Khám phá',
+        'quick_replies': [
+          'Kể thêm một sự thật thú vị khác đi!',
+          'Gợi ý vài bộ phim hay để thư giãn',
+          'Hôm nay ăn gì ngon mà tiết kiệm?',
+        ],
+        'suggested_action': null,
+        'memory_proposal': null,
+        'provider_badge': 'MindCheck • Giải trí & Khám phá',
+      };
+    }
+
+    if (const ['an gi', 'do an', 'mon ngon', 'doi bung', 'toi nay an', 'trua nay an']
+        .any((w) => unaccented.contains(w))) {
+      return {
+        'reply':
+            'Bài toán khó nhất mỗi ngày đây rồi! ${aiPro.capitalizeFirst()} gợi ý 3 nhóm món vừa ngon vừa hợp túi tiền sinh viên nha:\n'
+            '• Gọn nhẹ ấm bụng: Cơm tấm sườn trứng, bún thịt nướng hoặc bánh mì ốp la nóng giòn.\n'
+            '• Món nước dễ ăn: Phở gà, hủ tiếu hoặc bún bò ít cay.\n'
+            '• Tự nấu nhanh 10 phút: Mì trộn trứng lòng đào kèm rau cải hoặc cơm chiên trứng.\n'
+            'Hôm nay $uPro đang thèm món nước hay món khô nè?',
+        'topic_label': 'Đời sống & Ẩm thực',
+        'quick_replies': [
+          'Gợi ý vài bộ phim hay để vừa ăn vừa xem',
+          'Kể một sự thật thú vị giúp mình đỡ chán',
+          'Giúp mình lên kế hoạch tuần này',
+        ],
+        'suggested_action': null,
+        'memory_proposal': null,
+        'provider_badge': 'MindCheck • Đời sống & Ẩm thực',
       };
     }
 
@@ -1259,19 +1337,19 @@ class MindCheckApiService {
           'proposal_id': 'prop_${DateTime.now().millisecondsSinceEpoch}',
           'candidate_text': 'Đang cần sự sẻ chia về kết nối bạn bè/tình cảm.',
         },
-        'provider_badge': 'MindCheck • Tình cảm & Bạn bè (Dự phòng)',
+        'provider_badge': 'MindCheck • Tình cảm & Bạn bè',
       };
     }
 
     if (chatMode == 'study' ||
-        const ['code', 'lap trinh', 'python', 'flutter', 'dart', 'sql', 'java', 'ielts', 'tieng anh', 'tieng trung', 'giai thich', 'la gi', 'cach lam', 'do an', 'bai tap', 'viet cv', 'phong van']
+        const ['code', 'lap trinh', 'python', 'flutter', 'dart', 'sql', 'java', 'ielts', 'tieng anh', 'tieng trung', 'giai thich', 'la gi', 'cach lam', 'do an', 'bai tap', 'viet cv', 'phong van', 'ke hoach hoc']
             .any((w) => unaccented.contains(w))) {
       return {
         'reply':
-            '${aiPro.capitalizeFirst()} rất sẵn lòng hỗ trợ $uPro chủ đề học tập này! Chúng mình đi nhanh theo 3 bước:\n'
+            '${aiPro.capitalizeFirst()} rất sẵn lòng hỗ trợ $uPro chủ đề học tập này! Chúng mình đi nhanh theo 3 bước nhé:\n'
             '• Chốt mục tiêu: $uPro cần giải thích khái niệm, sửa lỗi bài/code hay lập lịch ôn tập?\n'
-            '• Chia nhỏ đầu việc theo chặng 25–30 phút để dễ theo dõi.\n'
-            '• Gửi thử đề bài hoặc đoạn code cụ thể (và bật Gemini Live ở biểu tượng đám mây) để $aiPro giải chi tiết nhé.',
+            '• Chia nhỏ đầu việc theo chặng Pomodoro 25 phút học + 5 phút nghỉ để đỡ ngợp.\n'
+            '• Gửi cụ thể môn học, đề bài hoặc mục tiêu tuần này để $aiPro cùng $uPro sắp xếp từng bước nha!',
         'topic_label': 'Học tập & Kỹ năng',
         'quick_replies': [
           'Giúp mình lập lịch ôn thi 7 ngày',
@@ -1280,26 +1358,32 @@ class MindCheckApiService {
         ],
         'suggested_action': null,
         'memory_proposal': null,
-        'provider_badge': 'MindCheck • Học tập & Kỹ năng (Dự phòng)',
+        'provider_badge': 'MindCheck • Học tập & Kỹ năng',
       };
     }
 
     if (chatMode == 'casual' ||
-        const ['phim', 'nhac', 'sach', 'game', 'an gi', 'di choi', 'du lich', 'ke chuyen', 'chan qua', 'tan gau']
+        const ['phim', 'nhac', 'sach', 'game', 'di choi', 'du lich', 'ke chuyen', 'chan qua', 'tan gau', 'cuoi tuan']
             .any((w) => unaccented.contains(w))) {
+      final isMovieOrBook =
+          const ['phim', 'sach'].any((w) => unaccented.contains(w));
       return {
-        'reply':
-            '${aiPro.capitalizeFirst()} (${pref.nickname}) đây! Hôm nay $uPro muốn đổi gió với chủ đề gì nào — '
-            'gợi ý phim/sách hay, nghĩ xem tối nay ăn gì hay tán gẫu chuyện thường ngày đều được hết nha!',
+        'reply': isMovieOrBook
+            ? 'Đổi gió cuối tuần với phim hoặc sách thì quá hợp lý luôn! ${aiPro.capitalizeFirst()} gợi ý nhanh vài tựa nhẹ nhàng mà cuốn nha:\n'
+                '• Phim chữa lành: The Secret Life of Walter Mitty, Soul (Pixar) hoặc Kiki\'s Delivery Service (Ghibli).\n'
+                '• Sách hay cho sinh viên: Cây cam ngọt của tôi, Tuổi trẻ đáng giá bao nhiêu hoặc Atomic Habits.\n'
+                '${uPro.capitalizeFirst()} thích gu nhẹ nhàng, hài hước hay trinh thám hơn nè?'
+            : '${aiPro.capitalizeFirst()} (${pref.nickname}) đây! Hôm nay $uPro muốn đổi gió với chủ đề gì nào — '
+                'nghe một sự thật thú vị, chọn phim/sách hay, nghĩ xem tối nay ăn gì hay tán gẫu chuyện thường ngày đều được hết nha!',
         'topic_label': 'Đời sống & Tán gẫu',
         'quick_replies': [
+          'Kể một sự thật thú vị giúp mình đỡ chán',
           'Gợi ý vài bộ phim hay để thư giãn',
           'Hôm nay ăn gì ngon mà tiết kiệm?',
-          'Kể một sự thật thú vị giúp mình đỡ chán',
         ],
         'suggested_action': null,
         'memory_proposal': null,
-        'provider_badge': 'MindCheck • Đời sống & Tán gẫu (Dự phòng)',
+        'provider_badge': 'MindCheck • Đời sống & Tán gẫu',
       };
     }
 
@@ -1317,7 +1401,7 @@ class MindCheckApiService {
         ],
         'suggested_action': null,
         'memory_proposal': null,
-        'provider_badge': 'MindCheck • Thư giãn & CBT (Dự phòng)',
+        'provider_badge': 'MindCheck • Thư giãn & CBT',
       };
     }
 
@@ -1347,23 +1431,23 @@ class MindCheckApiService {
               ? 'Đang gặp áp lực học tập/thi cử và cần cải thiện giấc ngủ.'
               : 'Đang cảm thấy mệt mỏi, căng thẳng và cần cân bằng lại giấc ngủ.',
         },
-        'provider_badge': 'MindCheck • $topic (Dự phòng)',
+        'provider_badge': 'MindCheck • $topic',
       };
     }
 
     return {
       'reply':
-          '${aiPro.capitalizeFirst()} (${pref.nickname}) đang ở chế độ dự phòng cục bộ nên chưa trả lời sâu mọi câu hỏi mở được. '
-          '${uPro.capitalizeFirst()} bấm biểu tượng đám mây phía trên để chọn Local FastAPI (hoặc điền Gemini API Key) là $aiPro có thể trò chuyện tự do mọi chủ đề ngay nhé!',
-      'topic_label': 'Trợ lý Đa năng',
+          '${aiPro.capitalizeFirst()} (${pref.nickname}) đang lắng nghe $uPro đây! $memReminder'
+          '${uPro.capitalizeFirst()} cứ kể thêm hoặc hỏi $aiPro bất kỳ chủ đề nào — từ kế hoạch học tập, mẹo sống sinh viên, giải trí, sự thật thú vị cho tới chuyện tâm sự hằng ngày nhé!',
+      'topic_label': 'Người bạn Đồng hành',
       'quick_replies': [
+        'Kể một sự thật thú vị giúp mình đỡ chán',
         'Giúp mình lên kế hoạch học tập tuần này',
         'Mình muốn tâm sự chuyện cá nhân',
-        'Gợi ý sách hoặc phim hay cho cuối tuần',
       ],
       'suggested_action': null,
       'memory_proposal': null,
-      'provider_badge': 'MindCheck • Trợ lý Đa năng (Dự phòng)',
+      'provider_badge': 'MindCheck • Người bạn Đồng hành',
     };
   }
 

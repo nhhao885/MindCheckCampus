@@ -40,6 +40,15 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  useEffect(() => {
+    if (!safetyModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSafetyModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [safetyModalOpen]);
+
   const handleLaunchStudentApp = () => {
     window.open(APP_LINKS.studentWebUrl, '_blank', 'noopener,noreferrer');
   };
@@ -51,7 +60,7 @@ export const App: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen transition-colors duration-300 ${
+      className={`min-h-screen overflow-x-clip transition-colors duration-300 ${
         isDark
           ? 'bg-gradient-to-b from-[#171d2e] via-[#131722] to-[#0e111a] text-stickerHalo'
           : 'bg-gradient-to-b from-[#fcfbf7] via-[#f3fcf9] to-[#fff9ea] text-ink'
@@ -88,16 +97,20 @@ export const App: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Hỗ trợ an toàn khẩn cấp 24/7"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setSafetyModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
         >
-          <div className="sticker-card max-w-lg w-full rounded-[2rem] bg-cream p-6 sm:p-7 text-ink space-y-4">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="sticker-card max-w-lg w-full max-h-[90dvh] overflow-y-auto rounded-[1.5rem] sm:rounded-[2rem] bg-cream p-5 sm:p-7 text-ink space-y-4"
+          >
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="h-10 w-10 rounded-2xl bg-[#ff9c94] border-2 border-ink flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="h-9 w-9 sm:h-10 sm:w-10 rounded-2xl bg-[#ff9c94] border-2 border-ink flex items-center justify-center shrink-0">
                   <AlertTriangle className="h-5 w-5 stroke-[2.5]" />
                 </span>
-                <div>
-                  <h2 className="font-hand text-2xl leading-tight">
+                <div className="min-w-0">
+                  <h2 className="font-hand text-xl sm:text-2xl leading-tight">
                     Hỗ trợ An toàn & Khẩn cấp 24/7
                   </h2>
                   <p className="text-xs font-bold text-ink/70">
@@ -110,7 +123,7 @@ export const App: React.FC = () => {
                 type="button"
                 onClick={() => setSafetyModalOpen(false)}
                 aria-label="Đóng cửa sổ hỗ trợ an toàn"
-                className="h-8 w-8 rounded-full bg-warmSand border-2 border-ink flex items-center justify-center"
+                className="h-8 w-8 rounded-full bg-warmSand border-2 border-ink flex items-center justify-center shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -125,30 +138,30 @@ export const App: React.FC = () => {
             <div className="space-y-2.5">
               <a
                 href="tel:115"
-                className="sticker-pill w-full rounded-2xl bg-[#ff9c94] px-4 py-3 flex items-center justify-between text-ink"
+                className="sticker-pill w-full rounded-2xl bg-[#ff9c94] px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 text-ink"
               >
-                <div className="flex items-center gap-3">
-                  <PhoneCall className="h-5 w-5 stroke-[2.5]" />
-                  <div className="text-left">
-                    <p className="font-hand text-lg font-bold leading-none">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <PhoneCall className="h-5 w-5 stroke-[2.5] shrink-0" />
+                  <div className="text-left min-w-0">
+                    <p className="font-hand text-base sm:text-lg font-bold leading-snug">
                       Cấp cứu Y tế Toàn quốc — 115
                     </p>
                     <p className="text-xs font-semibold mt-0.5">Hỗ trợ y tế khẩn cấp 24/7</p>
                   </div>
                 </div>
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold border border-ink">
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold border border-ink shrink-0 whitespace-nowrap">
                   Gọi 115
                 </span>
               </a>
 
               <a
                 href="tel:111"
-                className="sticker-pill w-full rounded-2xl bg-ruri-butter px-4 py-3 flex items-center justify-between text-ink"
+                className="sticker-pill w-full rounded-2xl bg-ruri-butter px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 text-ink"
               >
-                <div className="flex items-center gap-3">
-                  <PhoneCall className="h-5 w-5 stroke-[2.5]" />
-                  <div className="text-left">
-                    <p className="font-hand text-lg font-bold leading-none">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <PhoneCall className="h-5 w-5 stroke-[2.5] shrink-0" />
+                  <div className="text-left min-w-0">
+                    <p className="font-hand text-base sm:text-lg font-bold leading-snug">
                       Tổng đài Quốc gia — 111
                     </p>
                     <p className="text-xs font-semibold mt-0.5">
@@ -156,7 +169,7 @@ export const App: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold border border-ink">
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold border border-ink shrink-0 whitespace-nowrap">
                   Gọi 111
                 </span>
               </a>
@@ -167,12 +180,12 @@ export const App: React.FC = () => {
                   setSafetyModalOpen(false);
                   handleLaunchStudentApp();
                 }}
-                className="sticker-pill w-full rounded-2xl bg-ruri-mint px-4 py-3 flex items-center justify-between text-ink"
+                className="sticker-pill w-full rounded-2xl bg-ruri-mint px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 text-ink"
               >
-                <div className="flex items-center gap-3">
-                  <HeartHandshake className="h-5 w-5 stroke-[2.4]" />
-                  <div className="text-left">
-                    <p className="font-hand text-lg font-bold leading-none">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <HeartHandshake className="h-5 w-5 stroke-[2.4] shrink-0" />
+                  <div className="text-left min-w-0">
+                    <p className="font-hand text-base sm:text-lg font-bold leading-snug">
                       Đặt lịch Tư vấn viên Tâm lý của Trường
                     </p>
                     <p className="text-xs font-semibold mt-0.5">
@@ -180,14 +193,14 @@ export const App: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold border border-ink">
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold border border-ink shrink-0 whitespace-nowrap">
                   Mở lịch
                 </span>
               </button>
             </div>
 
-            <div className="rounded-xl bg-warmSand p-3 border border-ink/30 flex items-center gap-2 text-xs font-bold text-ink/80">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-ruri-tealDeep" />
+            <div className="rounded-xl bg-warmSand p-3 border border-ink/30 flex items-start gap-2 text-xs font-bold text-ink/80">
+              <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-ruri-tealDeep" />
               <span>
                 Lưu ý: Trò chuyện AI không thay thế cấp cứu y khoa hay tham vấn chuyên gia trực tiếp.
               </span>

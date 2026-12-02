@@ -92,8 +92,8 @@ def _load_dotenv_files() -> int:
 
 _load_dotenv_files()
 
-DEFAULT_GEMINI_MODEL = "gemini-3-flash-preview"
-DEFAULT_GEMINI_FALLBACK_MODELS = ("gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-flash-latest")
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-flash-latest")
 
 
 def get_gemini_model() -> str:
@@ -2074,7 +2074,7 @@ def _enforce_non_diagnostic_guardrail(reply_text: str, u_pro: str, ai_pro: str) 
 async def _post_gemini_api(
     url: str, request_body: dict, headers: Optional[Dict[str, str]] = None
 ) -> httpx.Response:
-    async with httpx.AsyncClient(timeout=15.0) as client:
+    async with httpx.AsyncClient(timeout=25.0) as client:
         return await client.post(url, json=request_body, headers=headers or {})
 
 
@@ -5795,6 +5795,7 @@ def health_check():
         "database": db_label,
         "gemini_configured_on_server": has_env_key,
         "gemini_model": get_gemini_model(),
+        "gemini_last_status": _v4_get_last_gemini_status(),
         "calendar_mode": _v4_get_effective_calendar_mode(),
         "seed_demo_enabled": is_seed_demo_enabled(),
         "strict_staff_bearer": is_strict_staff_bearer_required(),
@@ -5824,6 +5825,7 @@ try:
         build_soft_nudge_metadata as _v4_build_soft_nudge,
         detect_crisis_guardrail_v4 as _v4_detect_crisis_guardrail,
         execute_layer1_crisis_guardrail as _v4_execute_layer1_crisis,
+        get_last_gemini_status as _v4_get_last_gemini_status,
         register_v4_student_routes,
         run_layer2_companion_turn as _v4_layer2_turn,
     )
@@ -5845,6 +5847,7 @@ except ImportError:
         build_soft_nudge_metadata as _v4_build_soft_nudge,
         detect_crisis_guardrail_v4 as _v4_detect_crisis_guardrail,
         execute_layer1_crisis_guardrail as _v4_execute_layer1_crisis,
+        get_last_gemini_status as _v4_get_last_gemini_status,
         register_v4_student_routes,
         run_layer2_companion_turn as _v4_layer2_turn,
     )

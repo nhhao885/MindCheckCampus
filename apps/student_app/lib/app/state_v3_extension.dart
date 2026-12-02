@@ -261,6 +261,11 @@ extension MindCheckNotifierV3 on MindCheckNotifier {
   void enterAnonymousGuestOnboarding() {
     final newGuestId = 'guest_${_uuid.v4().substring(0, 6)}';
     final newSubjectId = 'sub_guest_${_uuid.v4().substring(0, 8)}';
+    final freshSessionId = 'chat_${_uuid.v4().substring(0, 8)}';
+    final pref = _currentState.companionPref;
+    final aiCap = pref.aiPronoun.isEmpty
+        ? 'Mình'
+        : '${pref.aiPronoun[0].toUpperCase()}${pref.aiPronoun.substring(1)}';
     _setState(
       _currentState.copyWith(
         clearStaffSession: true,
@@ -269,6 +274,29 @@ extension MindCheckNotifierV3 on MindCheckNotifier {
         guestId: newGuestId,
         subjectId: newSubjectId,
         hasAcceptedPrivacy: false,
+        chatSessions: [
+          ChatSessionModel(
+            sessionId: freshSessionId,
+            title: 'Cuộc trò chuyện đồng hành #1',
+            startedAt: DateTime.now(),
+          ),
+        ],
+        activeChatSessionId: freshSessionId,
+        messages: [
+          ChatMessageModel(
+            messageId: 'msg_welcome',
+            sessionId: freshSessionId,
+            role: 'assistant',
+            text:
+                'Chào ${pref.userPronoun}! $aiCap là ${pref.nickname} — ${pref.userPronoun} có thể hỏi $aiCap bất cứ chủ đề nào (học tập, đời sống, giải trí) hoặc chia sẻ tâm sự hằng ngày nhé!',
+            quickReplies: const [
+              'Kể một sự thật thú vị giúp mình đỡ chán',
+              'Mình đang lo thi cuối kỳ',
+              'Gợi ý sách hoặc phim hay cho cuối tuần',
+            ],
+            createdAt: DateTime.now(),
+          ),
+        ],
       ),
     );
   }
@@ -291,7 +319,10 @@ extension MindCheckNotifierV3 on MindCheckNotifier {
       if (mounted && serverGuest != null) {
         activeGuestId = serverGuest['guest_id']?.toString() ?? activeGuestId;
         subj = serverGuest['subject_id']?.toString() ?? subj;
-        activeAuthToken = serverGuest['access_token']?.toString() ?? activeAuthToken;
+        activeAuthToken =
+            (serverGuest['session_token'] ?? serverGuest['access_token'])
+                    ?.toString() ??
+                activeAuthToken;
       }
     }
 

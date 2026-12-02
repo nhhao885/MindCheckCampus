@@ -82,9 +82,9 @@ const FeatureMockup: React.FC<{ type: StackedFeatureItem['mockupType'] }> = ({ t
           ngồi nghe cùng {userCall} ở đây nè 🐾”
         </div>
 
-        <div className="flex items-center justify-between rounded-xl bg-ruri-butter/60 px-3 py-2 border border-dashed border-ink text-xs font-bold">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ruri-butter/60 px-3 py-2 border border-dashed border-ink text-xs font-bold">
           <span>🔒 Phiên khách ẩn danh · Không lưu PII</span>
-          <span className="rounded-full bg-white px-2 py-0.5 border border-ink">Consent F10</span>
+          <span className="rounded-full bg-white px-2 py-0.5 border border-ink shrink-0">Consent F10</span>
         </div>
       </div>
     );
@@ -117,19 +117,19 @@ const FeatureMockup: React.FC<{ type: StackedFeatureItem['mockupType'] }> = ({ t
         </div>
 
         {/* Đồng hồ Thở hộp 4-4-4-4 trực tiếp */}
-        <div className="rounded-2xl bg-warmSand p-4 border-2 border-ink flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
+        <div className="rounded-2xl bg-warmSand p-3.5 sm:p-4 border-2 border-ink flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-4">
+          <div className="flex items-center gap-3 w-full sm:w-auto">
             <div
-              className={`h-16 w-16 rounded-2xl border-2 border-ink flex flex-col items-center justify-center transition-all duration-700 ${
+              className={`h-14 w-14 sm:h-16 sm:w-16 rounded-2xl border-2 border-ink flex flex-col items-center justify-center shrink-0 transition-all duration-700 ${
                 breathingActive ? `${phase.ringBg} ${phase.scale}` : 'bg-ruri-mint'
               }`}
             >
-              <span className="font-hand text-2xl font-bold leading-none">
+              <span className="font-hand text-xl sm:text-2xl font-bold leading-none">
                 {breathingActive ? `${secLeft}s` : '4-4'}
               </span>
             </div>
-            <div>
-              <p className="font-hand text-lg font-bold text-ink">
+            <div className="min-w-0">
+              <p className="font-hand text-base sm:text-lg font-bold text-ink leading-snug">
                 {breathingActive ? phase.label : 'Thở vuông 4-4-4-4 cùng Rù Rì'}
               </p>
               <p className="text-xs text-ink/75 font-semibold">
@@ -141,7 +141,7 @@ const FeatureMockup: React.FC<{ type: StackedFeatureItem['mockupType'] }> = ({ t
           <button
             type="button"
             onClick={toggleBreathing}
-            className="sticker-pill inline-flex items-center gap-1.5 rounded-full bg-ruri-coral px-4 py-2 text-xs sm:text-sm font-bold text-ink shrink-0"
+            className="sticker-pill w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-ruri-coral px-4 py-2 text-xs sm:text-sm font-bold text-ink shrink-0"
           >
             {breathingActive ? (
               <>
@@ -178,14 +178,14 @@ const FeatureMockup: React.FC<{ type: StackedFeatureItem['mockupType'] }> = ({ t
 
     return (
       <div className="rounded-2xl bg-white border-[2.5px] border-ink p-4 sm:p-5 text-ink space-y-3.5 shadow-sm">
-        <div className="flex gap-2">
+        <div className="grid grid-cols-3 sm:flex gap-2">
           {(['GAD-7', 'PHQ-9', 'DASS-21'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setScaleTab(tab)}
-              className={`rounded-full px-3.5 py-1 text-xs sm:text-sm font-extrabold border-2 border-ink transition-transform ${
-                scaleTab === tab ? 'bg-ruri-sky scale-105' : 'bg-warmSand'
+              className={`rounded-full px-2.5 sm:px-3.5 py-1.5 sm:py-1 text-xs sm:text-sm font-extrabold border-2 border-ink transition-transform text-center ${
+                scaleTab === tab ? 'bg-ruri-sky scale-[1.03] sm:scale-105' : 'bg-warmSand'
               }`}
             >
               {tab}
@@ -194,7 +194,7 @@ const FeatureMockup: React.FC<{ type: StackedFeatureItem['mockupType'] }> = ({ t
         </div>
 
         <div className="rounded-2xl bg-warmSand p-3.5 border-2 border-ink space-y-1.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-hand text-lg font-bold">{scaleTab}</span>
             <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold border border-ink">
               {scaleDetails.questions}
@@ -218,9 +218,9 @@ const FeatureMockup: React.FC<{ type: StackedFeatureItem['mockupType'] }> = ({ t
     ];
     return (
       <div className="rounded-2xl bg-white border-[2.5px] border-ink p-4 sm:p-5 text-ink space-y-2.5 shadow-sm">
-        <div className="flex items-center justify-between pb-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <span className="inline-flex items-center gap-1.5 font-hand text-base sm:text-lg font-bold">
-            <Calendar className="h-4 w-4 text-ruri-tealDeep" />
+            <Calendar className="h-4 w-4 text-ruri-tealDeep shrink-0" />
             Lịch cân bằng tuần này
           </span>
           <span className="rounded-full bg-ruri-leaf px-2.5 py-0.5 text-[11px] font-extrabold border border-ink">
@@ -235,22 +235,22 @@ const FeatureMockup: React.FC<{ type: StackedFeatureItem['mockupType'] }> = ({ t
               key={it.id}
               type="button"
               onClick={() => setCheckedTasks((prev) => ({ ...prev, [it.id]: !prev[it.id] }))}
-              className={`w-full text-left rounded-xl p-2.5 border-2 border-ink flex items-center justify-between gap-2 transition-transform hover:translate-x-0.5 ${it.bg}`}
+              className={`w-full text-left rounded-xl p-2.5 border-2 border-ink flex flex-col min-[420px]:flex-row min-[420px]:items-center justify-between gap-2 transition-transform hover:translate-x-0.5 ${it.bg}`}
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-start min-[420px]:items-center gap-2.5 min-w-0">
                 <CheckCircle2
-                  className={`h-4 w-4 shrink-0 ${done ? 'fill-ruri-teal text-ink' : 'text-ink/40'}`}
+                  className={`h-4 w-4 shrink-0 mt-0.5 min-[420px]:mt-0 ${done ? 'fill-ruri-teal text-ink' : 'text-ink/40'}`}
                 />
-                <div>
-                  <p className={`text-xs sm:text-sm font-bold ${done ? 'line-through opacity-75' : ''}`}>
+                <div className="min-w-0">
+                  <p className={`text-xs sm:text-sm font-bold leading-snug ${done ? 'line-through opacity-75' : ''}`}>
                     {it.title}
                   </p>
-                  <p className="text-[11px] font-semibold text-ink/70 flex items-center gap-1">
-                    <Clock className="h-3 w-3" /> {it.time}
+                  <p className="text-[11px] font-semibold text-ink/70 flex items-center gap-1 mt-0.5">
+                    <Clock className="h-3 w-3 shrink-0" /> {it.time}
                   </p>
                 </div>
               </div>
-              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold border border-ink shrink-0">
+              <span className="self-start min-[420px]:self-auto rounded-full bg-white px-2 py-0.5 text-[11px] font-bold border border-ink shrink-0">
                 {it.tag}
               </span>
             </button>
@@ -265,7 +265,7 @@ const FeatureMockup: React.FC<{ type: StackedFeatureItem['mockupType'] }> = ({ t
     <div className="rounded-2xl bg-white border-[2.5px] border-ink p-4 sm:p-5 text-ink space-y-3.5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-hand text-base sm:text-lg font-bold">
-          <HeartHandshake className="h-5 w-5 text-ruri-coral" />
+          <HeartHandshake className="h-5 w-5 text-ruri-coral shrink-0" />
           Phiếu hẹn Tư vấn Học đường
         </span>
         <span className="rounded-full bg-ruri-mint px-2.5 py-0.5 text-xs font-extrabold border border-ink">
@@ -274,7 +274,7 @@ const FeatureMockup: React.FC<{ type: StackedFeatureItem['mockupType'] }> = ({ t
       </div>
 
       {/* Thanh tiến trình 3 bước */}
-      <div className="grid grid-cols-3 gap-2 text-center">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-center">
         {[
           { step: '1. Đã gửi', active: true },
           { step: '2. Đã xác nhận', active: true },
@@ -282,7 +282,7 @@ const FeatureMockup: React.FC<{ type: StackedFeatureItem['mockupType'] }> = ({ t
         ].map((s) => (
           <div
             key={s.step}
-            className={`rounded-xl py-2 px-1.5 text-xs font-extrabold border-2 border-ink ${
+            className={`rounded-xl py-2 px-1 sm:px-1.5 text-[11px] sm:text-xs font-extrabold border-2 border-ink leading-tight flex items-center justify-center ${
               s.active ? 'bg-ruri-butter' : 'bg-warmSand text-ink/60'
             }`}
           >
@@ -312,32 +312,32 @@ export const StackedFeaturesSection: React.FC = () => {
   ];
 
   return (
-    <section id="features" className="py-16 sm:py-24 px-4 sm:px-6">
+    <section id="features" className="py-12 sm:py-24 px-3.5 sm:px-6">
       <div className="mx-auto max-w-5xl">
-        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-          <span className="inline-block rounded-full bg-ruri-mint px-4 py-1 text-xs sm:text-sm font-extrabold text-ink border-2 border-ink -rotate-1 mb-3">
+        <div className="text-center max-w-3xl mx-auto mb-9 sm:mb-16">
+          <span className="inline-block rounded-full bg-ruri-mint px-4 py-1 text-xs sm:text-sm font-extrabold text-ink border-2 border-ink sm:-rotate-1 mb-3">
             5 việc ở trường có Rù Rì đồng hành
           </span>
-          <h2 className="font-hand text-3xl sm:text-5xl text-ink dark:text-stickerHalo leading-tight">
+          <h2 className="font-hand text-2xl min-[390px]:text-3xl sm:text-5xl text-ink dark:text-stickerHalo leading-tight">
             Từ lúc rối bời tới khi nhẹ nhõm, mọi thứ gói gọn trong một trạm dừng.
           </h2>
-          <p className="mt-3 text-base sm:text-lg text-ink/75 dark:text-stickerHalo/80">
+          <p className="mt-2.5 sm:mt-3 text-sm sm:text-lg text-ink/75 dark:text-stickerHalo/80">
             Cuộn xuống để lật xem từng tấm thẻ màu pastel của Rù Rì — bạn có thể bấm tương tác thử
             ngay trên từng thẻ luôn đó!
           </p>
         </div>
 
         {/* Bộ 5 Thẻ Pastel Xếp Chồng Khi Cuộn (Sticky Stacked Pastel Deck kiểu Memodory) */}
-        <div className="space-y-8 sm:space-y-12 pb-6">
+        <div className="space-y-6 sm:space-y-12 pb-4 sm:pb-6">
           {STACKED_FEATURES.map((feat, idx) => (
             <article
               key={feat.id}
-              className={`lg:sticky ${stickyTopClasses[idx]} sticker-card rounded-[2rem] ${feat.bgClass} ${feat.tilt} p-6 sm:p-9 text-ink transition-transform`}
+              className={`lg:sticky ${stickyTopClasses[idx]} sticker-card rounded-[1.5rem] sm:rounded-[2rem] ${feat.bgClass} ${feat.tilt} p-5 sm:p-9 text-ink transition-transform`}
             >
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 lg:gap-8 items-center">
                 {/* Cột trái: Nội dung & Sticker Rù Rì */}
-                <div className="lg:col-span-6 space-y-4">
-                  <span className="inline-block rounded-full bg-white px-3.5 py-1 text-xs font-extrabold text-ink border-2 border-ink">
+                <div className="lg:col-span-6 space-y-3.5 sm:space-y-4">
+                  <span className="inline-block rounded-full bg-white px-3 sm:px-3.5 py-1 text-xs font-extrabold text-ink border-2 border-ink">
                     {feat.badge}
                   </span>
 
@@ -351,7 +351,7 @@ export const StackedFeaturesSection: React.FC = () => {
 
                   <ul className="space-y-2 pt-1">
                     {feat.bullets.map((b) => (
-                      <li key={b} className="flex items-start gap-2 text-sm font-bold text-ink">
+                      <li key={b} className="flex items-start gap-2 text-xs sm:text-sm font-bold text-ink">
                         <span className="mt-1 h-2.5 w-2.5 rounded-full bg-ruri-coral border border-ink shrink-0" />
                         <span>{b}</span>
                       </li>
@@ -359,14 +359,14 @@ export const StackedFeaturesSection: React.FC = () => {
                   </ul>
 
                   {/* Cụm Rù Rì minh họa ngay góc thẻ */}
-                  <div className="pt-2 flex items-center gap-3">
+                  <div className="pt-1 sm:pt-2 flex items-center gap-3">
                     <img
                       src={`/stickers/${feat.stickerFile}`}
                       alt={feat.title}
                       loading="lazy"
-                      className="h-16 w-16 sm:h-20 sm:w-20 object-contain ruri-cutout shrink-0"
+                      className="h-14 w-14 sm:h-20 sm:w-20 object-contain ruri-cutout shrink-0"
                     />
-                    <span className="rounded-2xl bg-white/90 px-3.5 py-1.5 font-hand text-sm sm:text-base border-2 border-ink -rotate-1">
+                    <span className="rounded-2xl bg-white/90 px-3 sm:px-3.5 py-1.5 font-hand text-sm sm:text-base border-2 border-ink sm:-rotate-1">
                       “{feat.stickerCaption}”
                     </span>
                   </div>

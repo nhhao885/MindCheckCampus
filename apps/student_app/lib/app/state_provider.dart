@@ -293,7 +293,7 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
   static const String _kConsents = 'mc_consents';
 
   static MindCheckAppState _initialState() {
-    const defaultSessionId = 'chat_session_01';
+    final defaultSessionId = 'chat_${const Uuid().v4().substring(0, 8)}';
     return MindCheckAppState(
       consents: [],
       chatSessions: [
@@ -662,6 +662,60 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
       return;
     }
 
+    final migratedSessionId = 'chat_${_uuid.v4().substring(0, 8)}';
+    final hasLegacySession = savedSessions.any((s) => s.sessionId == 'chat_session_01') ||
+        savedMessages.any((m) => m.sessionId == 'chat_session_01');
+    final normalizedSessions = hasLegacySession
+        ? savedSessions
+            .map((s) => s.sessionId == 'chat_session_01'
+                ? ChatSessionModel(
+                    sessionId: migratedSessionId,
+                    title: s.title,
+                    startedAt: s.startedAt,
+                  )
+                : s)
+            .toList()
+        : savedSessions;
+    final normalizedMessages = hasLegacySession
+        ? savedMessages
+            .map((m) => m.sessionId == 'chat_session_01'
+                ? ChatMessageModel(
+                    messageId: m.messageId,
+                    sessionId: migratedSessionId,
+                    role: m.role,
+                    text: m.text,
+                    stickerId: m.stickerId,
+                    state: m.state,
+                    quickReplies: m.quickReplies,
+                    suggestedAction: m.suggestedAction,
+                    memoryProposal: m.memoryProposal,
+                    scheduleProposals: m.scheduleProposals,
+                    crisisTriggered: m.crisisTriggered,
+                    softNudge: m.softNudge,
+                    latencyMs: m.latencyMs,
+                    llmProviderUsed: m.llmProviderUsed,
+                    providerBadge: m.providerBadge,
+                    createdAt: m.createdAt,
+                  )
+                : m)
+            .toList()
+        : savedMessages;
+
+    String effectiveSavedBaseUrl = state.contaboBaseUrl;
+    if (savedBaseUrl != null && savedBaseUrl.trim().isNotEmpty) {
+      final cleanSaved = savedBaseUrl.trim();
+      final isLocalSaved = cleanSaved.contains('127.0.0.1') ||
+          cleanSaved.contains('localhost');
+      final isSameOriginStale = kProductionMode &&
+          !kDefaultApiUrl.contains('127.0.0.1') &&
+          !kDefaultApiUrl.contains('localhost') &&
+          Uri.tryParse(cleanSaved)?.host == Uri.base.host &&
+          Uri.tryParse(kDefaultApiUrl)?.host != Uri.base.host;
+      if (!(kProductionMode && (isLocalSaved || isSameOriginStale))) {
+        effectiveSavedBaseUrl = cleanSaved;
+      }
+    }
+
     state = state.copyWith(
       guestId: savedGuestId ?? state.guestId,
       subjectId: savedSubjectId ?? state.subjectId,
@@ -679,14 +733,17 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
           ? NotificationPreference.fromJson(savedNotifMap)
           : state.notificationPref,
       geminiApiKey: savedApiKey ?? state.geminiApiKey,
-      contaboBaseUrl: savedBaseUrl ?? state.contaboBaseUrl,
+      contaboBaseUrl: effectiveSavedBaseUrl,
       consents: savedConsents.isNotEmpty ? savedConsents : state.consents,
-      chatSessions:
-          savedSessions.isNotEmpty ? savedSessions : state.chatSessions,
-      activeChatSessionId: savedSessions.isNotEmpty
-          ? savedSessions.first.sessionId
+      chatSessions: normalizedSessions.isNotEmpty
+          ? normalizedSessions
+          : state.chatSessions,
+      activeChatSessionId: normalizedSessions.isNotEmpty
+          ? normalizedSessions.first.sessionId
           : state.activeChatSessionId,
-      messages: savedMessages.isNotEmpty ? savedMessages : state.messages,
+      messages: normalizedMessages.isNotEmpty
+          ? normalizedMessages
+          : state.messages,
       memories: savedMemories.isNotEmpty ? savedMemories : state.memories,
       moodEntries: savedMoods.isNotEmpty ? savedMoods : state.moodEntries,
       screeningHistory: savedScreenings.isNotEmpty
@@ -697,6 +754,9 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
           ? savedPracticeLogs
           : state.activityPracticeLogs,
     );
+    if (hasLegacySession) {
+      await _persistState();
+    }
   }
 
   Future<void> _persistState() async {
@@ -854,7 +914,8 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
           if (!mounted || serverData == null) return;
           final sGuest = serverData['guest_id']?.toString();
           final sSubj = serverData['subject_id']?.toString();
-          final sTok = serverData['access_token']?.toString();
+          final sTok = (serverData['session_token'] ?? serverData['access_token'])
+              ?.toString();
           state = state.copyWith(
             guestId: sGuest ?? state.guestId,
             subjectId: sSubj ?? state.subjectId,
@@ -1415,14 +1476,56 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
           ? null
           : result['suggested_action'] as String?;
 
-      final deliveredMessages = state.messages
-          .map((m) =>
-              m.messageId == clientMsgId ? m.copyWith(state: 'delivered') : m)
-          .toList();
+      final recoveredSessionId =
+          result['_recovered_session_id']?.toString().trim();
+      final effectiveSessionId =
+          (recoveredSessionId != null && recoveredSessionId.isNotEmpty)
+              ? recoveredSessionId
+              : state.activeChatSessionId;
+
+      final updatedSessions =
+          (recoveredSessionId != null && recoveredSessionId.isNotEmpty)
+              ? state.chatSessions
+                  .map((s) => s.sessionId == state.activeChatSessionId
+                      ? ChatSessionModel(
+                          sessionId: recoveredSessionId,
+                          title: s.title,
+                          startedAt: s.startedAt,
+                        )
+                      : s)
+                  .toList()
+              : state.chatSessions;
+
+      final deliveredMessages = state.messages.map((m) {
+        final isMoved = recoveredSessionId != null &&
+            recoveredSessionId.isNotEmpty &&
+            m.sessionId == state.activeChatSessionId;
+        final nextState = m.messageId == clientMsgId ? 'delivered' : m.state;
+        if (!isMoved && m.messageId != clientMsgId) return m;
+        if (!isMoved) return m.copyWith(state: nextState);
+        return ChatMessageModel(
+          messageId: m.messageId,
+          sessionId: recoveredSessionId,
+          role: m.role,
+          text: m.text,
+          stickerId: m.stickerId,
+          state: nextState,
+          quickReplies: m.quickReplies,
+          suggestedAction: m.suggestedAction,
+          memoryProposal: m.memoryProposal,
+          scheduleProposals: m.scheduleProposals,
+          crisisTriggered: m.crisisTriggered,
+          softNudge: m.softNudge,
+          latencyMs: m.latencyMs,
+          llmProviderUsed: m.llmProviderUsed,
+          providerBadge: m.providerBadge,
+          createdAt: m.createdAt,
+        );
+      }).toList();
 
       final aiMsg = ChatMessageModel(
         messageId: _uuid.v4(),
-        sessionId: state.activeChatSessionId,
+        sessionId: effectiveSessionId,
         role: 'assistant',
         text: (result['reply_text'] ?? result['reply']).toString(),
         quickReplies: List<String>.from(result['quick_replies'] ?? const []),
@@ -1439,6 +1542,8 @@ class MindCheckNotifier extends StateNotifier<MindCheckAppState> {
       );
 
       state = state.copyWith(
+        chatSessions: updatedSessions,
+        activeChatSessionId: effectiveSessionId,
         messages: [...deliveredMessages, aiMsg],
         isAiTyping: false,
         activeCrisisBanner:

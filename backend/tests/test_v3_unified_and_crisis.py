@@ -193,3 +193,30 @@ def test_hybrid_crisis_escalation_and_rbac_isolation(v3_client: TestClient):
         json={"status": "resolved"},
     )
     assert cross_res.status_code == 403
+
+
+def test_open_fun_fact_and_casual_chat_never_exposes_dev_fallback(v3_client: TestClient, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    guest = v3_client.post("/v1/guest-sessions", json={"privacy_accepted": True})
+    assert guest.status_code == 200
+    tok = guest.json()["session_token"]
+    subj = guest.json()["subject_id"]
+
+    res = v3_client.post(
+        "/v1/chats/chat_fun_unique_01/messages",
+        headers={"Authorization": f"Bearer {tok}", "X-Subject-Id": subj},
+        json={
+            "client_message_id": "msg_fun_001",
+            "text": "Kể một sự thật thú vị giúp mình đỡ chán",
+            "subject_id": subj,
+            "chat_mode": "auto",
+            "ai_nickname": "Rù Rì",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    reply = body["reply"]
+    assert "chế độ dự phòng cục bộ" not in reply.lower()
+    assert "local fastapi" not in reply.lower()
+    assert "gemini api key" not in reply.lower()
+    assert "sự thật" in reply.lower()

@@ -428,4 +428,28 @@ void main() {
       expect(container.read(mindCheckProvider).moodEntries, isEmpty);
     },
   );
+
+  test(
+    'Chat session IDs are unique per user and open fun-fact replies never show local dev instructions',
+    () async {
+      final c1 = ProviderContainer();
+      final c2 = ProviderContainer();
+      addTearDown(c1.dispose);
+      addTearDown(c2.dispose);
+
+      final s1 = c1.read(mindCheckProvider).activeChatSessionId;
+      final s2 = c2.read(mindCheckProvider).activeChatSessionId;
+      expect(s1, isNot(equals('chat_session_01')));
+      expect(s2, isNot(equals('chat_session_01')));
+      expect(s1, isNot(equals(s2)));
+
+      final notifier = c1.read(mindCheckProvider.notifier);
+      await notifier.sendChatMessage('Kể một sự thật thú vị giúp mình đỡ chán');
+      final lastReply = c1.read(mindCheckProvider).messages.last.text;
+      expect(lastReply.toLowerCase(), isNot(contains('chế độ dự phòng cục bộ')));
+      expect(lastReply.toLowerCase(), isNot(contains('local fastapi')));
+      expect(lastReply.toLowerCase(), isNot(contains('gemini api key')));
+      expect(lastReply.toLowerCase(), contains('sự thật'));
+    },
+  );
 }

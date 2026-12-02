@@ -46,6 +46,22 @@ except ImportError:
 
 logger = logging.getLogger("mindcheck.companion_v4")
 
+_LAST_GEMINI_STATUS: str = "not_called"
+
+
+def get_last_gemini_status() -> str:
+    return _LAST_GEMINI_STATUS
+
+
+_FUN_FACTS_VI = (
+    "Bạch tuộc có tới 3 trái tim và 9 bộ não (1 não chính và 8 cụm thần kinh ở từng xúc tu), lại còn có máu màu xanh dương nữa đó! Nghe xong thấy hơi bất ngờ chưa nè?",
+    "Mật ong tự nhiên gần như không bao giờ bị hỏng — các nhà khảo cổ từng tìm thấy hũ mật ong hơn 3.000 năm tuổi trong lăng mộ Ai Cập cổ đại mà vẫn còn ăn được luôn!",
+    "Ở trên sao Kim, một ngày tự quay quanh trục (khoảng 243 ngày Trái Đất) còn dài hơn cả một năm sao Kim quay quanh Mặt Trời (khoảng 225 ngày Trái Đất) đó!",
+    "Rái cá biển thường nắm tay nhau khi ngủ trôi trên mặt nước để không bị sóng đánh lạc mất bạn mình — dễ thương như mèo Rù Rì vậy ha!",
+    "Chuối thực ra thuộc họ quả mọng (berry) về mặt thực vật học, trong khi dâu tây lại không phải đâu nha — nghe ngược đời nhưng hoàn toàn có thật đó!",
+    "Mèo nhà có thể tạo ra hơn 100 âm thanh khác nhau, còn tiếng kêu 'rù rì' (purring) ở tần số 25–50 Hz còn được nghiên cứu là giúp con người giảm nhịp tim và thư giãn hơn nữa đó!",
+)
+
 EXTRA_CRISIS_UNACCENTED = (
     "tu ket lieu",
     "khong thiet song",
@@ -467,16 +483,121 @@ def _build_v4_companion_fallback(
             "llm_provider_used": "rule_fallback",
         }
 
-    # 5. Học tập & Kỹ năng
+    # 5. Sự thật thú vị / giải tỏa chán nản
+    if any(
+        w in unacc
+        for w in (
+            "su that thu vi",
+            "do chan",
+            "fun fact",
+            "co the ban chua biet",
+            "ke chuyen vui",
+            "truyen cuoi",
+            "hai huoc",
+            "fact",
+        )
+    ):
+        topic_badge = "Giải trí & Khám phá"
+        fact_idx = abs(hash(f"{text.strip()}:{len(memories)}:{now_vn().minute}")) % len(_FUN_FACTS_VI)
+        chosen_fact = _FUN_FACTS_VI[fact_idx]
+        reply_text = (
+            f"Để {ai_pro} ({nickname}) kể {u_pro} nghe một sự thật siêu thú vị nha: {chosen_fact}\n"
+            f"{u_cap} muốn nghe thêm một sự thật thú vị nữa hay đổi sang gợi ý phim/đồ ăn cho vui nè?{sched_suffix}"
+        )
+        return {
+            "reply": reply_text,
+            "reply_text": reply_text,
+            "reply_type": "casual_chat",
+            "topic_badge": topic_badge,
+            "quick_replies": [
+                "Kể thêm một sự thật thú vị khác đi!",
+                "Gợi ý vài bộ phim hay cho cuối tuần",
+                "Hôm nay ăn gì ngon mà tiết kiệm?",
+            ],
+            "should_suggest_screening": False,
+            "suggested_action": None,
+            "memory_candidate": None,
+            "memory_proposal": None,
+            "schedule_proposals": schedule_proposals,
+            "provider_badge": f"MindCheck • {topic_badge}",
+            "llm_provider_used": "rule_fallback",
+        }
+
+    # 6. Gợi ý ăn uống, phim ảnh, sách, âm nhạc & tán gẫu đời thường
+    if any(w in unacc for w in ("an gi", "do an", "mon ngon", "toi nay an", "trua nay an", "doi bung")):
+        topic_badge = "Đời sống & Ẩm thực"
+        reply_text = (
+            f"Câu hỏi khó nhất mỗi ngày của sinh viên đây rồi! {ai_cap} gợi ý 3 lựa chọn vừa ngon vừa hợp túi tiền nha:\n"
+            f"• Nhanh gọn ấm bụng: Cơm tấm sườn trứng, bún thịt nướng hoặc bánh mì ốp la nóng giòn.\n"
+            f"• Muốn có nước dùng nhẹ bụng: Phở gà, hủ tiếu nam vang hoặc bún bò ít cay.\n"
+            f"• Tự nấu siêu tốc 10 phút: Mì trộn trứng lòng đào + rau cải hoặc cơm chiên trứng.\n"
+            f"Hôm nay {u_pro} đang thèm món nước, món khô hay đồ ăn vặt nè?{sched_suffix}"
+        )
+        return {
+            "reply": reply_text,
+            "reply_text": reply_text,
+            "reply_type": "casual_chat",
+            "topic_badge": topic_badge,
+            "quick_replies": [
+                "Gợi ý thêm món nước nóng hổi nhé",
+                "Gợi ý vài bộ phim hay để vừa ăn vừa xem",
+                "Kể một sự thật thú vị giúp mình đỡ chán",
+            ],
+            "should_suggest_screening": False,
+            "suggested_action": None,
+            "memory_candidate": None,
+            "memory_proposal": None,
+            "schedule_proposals": schedule_proposals,
+            "provider_badge": f"MindCheck • {topic_badge}",
+            "llm_provider_used": "rule_fallback",
+        }
+
+    if any(w in unacc for w in ("phim", "sach", "nhac", "game", "cuoi tuan", "di choi", "chan qua", "tan gau", "ke chuyen")) or chat_mode == "casual":
+        topic_badge = "Đời sống & Giải trí"
+        if any(w in unacc for w in ("phim", "sach")):
+            reply_text = (
+                f"Đổi gió cuối tuần với phim và sách thì quá hợp lý luôn! {ai_cap} đề xuất vài lựa chọn nhẹ nhàng mà cuốn lắm nè:\n"
+                f"• Phim chữa lành & truyền cảm hứng: *The Secret Life of Walter Mitty*, *Soul* (Pixar), hoặc *Kiki's Delivery Service* (Ghibli).\n"
+                f"• Sách dễ đọc cho sinh viên: *Tuổi trẻ đáng giá bao nhiêu*, *Cây cam ngọt của tôi* hoặc *Atomic Habits* (Thói quen nguyên tử).\n"
+                f"{u_cap} thích thể loại nhẹ nhàng chữa lành, trinh thám hay hài hước hơn để {ai_pro} gợi ý sát gu nhé?{sched_suffix}"
+            )
+        else:
+            reply_text = (
+                f"{ai_cap} ({nickname}) sẵn sàng tán gẫu cùng {u_pro} đây! Hôm nay {u_pro} muốn tụi mình chơi mini đố vui, "
+                f"nghe một sự thật thú vị, chọn phim/sách cho cuối tuần hay nghĩ xem tối nay ăn gì ngon nè?{sched_suffix}"
+            )
+        return {
+            "reply": reply_text,
+            "reply_text": reply_text,
+            "reply_type": "casual_chat",
+            "topic_badge": topic_badge,
+            "quick_replies": [
+                "Kể một sự thật thú vị giúp mình đỡ chán",
+                "Hôm nay ăn gì ngon mà tiết kiệm?",
+                "Gợi ý phim chữa lành nhẹ nhàng nhé",
+            ],
+            "should_suggest_screening": False,
+            "suggested_action": None,
+            "memory_candidate": None,
+            "memory_proposal": None,
+            "schedule_proposals": schedule_proposals,
+            "provider_badge": f"MindCheck • {topic_badge}",
+            "llm_provider_used": "rule_fallback",
+        }
+
+    # 7. Học tập & Kỹ năng
     if chat_mode == "study" or any(
         w in unacc
-        for w in ("code", "lap trinh", "python", "flutter", "sql", "tieng anh", "giai thich", "la gi", "on tap")
+        for w in ("code", "lap trinh", "python", "flutter", "sql", "tieng anh", "giai thich", "la gi", "on tap", "ke hoach hoc")
     ):
         topic_badge = "Học tập & Kỹ năng"
         reply_text = (
             f"Sẵn sàng đồng hành cùng {u_pro} chủ đề học tập này luôn! "
-            f"Để dễ bắt tay vào làm ngay mà không bị ngợp, chúng mình có thể tách mục tiêu hôm nay thành các chặng 25 phút ngắn gọn. "
-            f"{u_cap} gửi cụ thể phần bài hoặc câu hỏi đang vướng để {ai_pro} gỡ từng bước cùng {u_pro} nhé!{sched_suffix}"
+            f"Để dễ bắt tay vào làm ngay mà không bị ngợp, chúng mình có thể đi nhanh theo 3 bước:\n"
+            f"• Chốt 1 mục tiêu ưu tiên nhất trong buổi hôm nay (ôn chương trọng tâm, sửa lỗi bài/code hay làm slide).\n"
+            f"• Học theo chặng Pomodoro 25 phút tập trung + 5 phút nghỉ thả lỏng mắt.\n"
+            f"• Cuối buổi viết nhanh 3 ý đã nắm được để não ghi nhớ sâu hơn.\n"
+            f"{u_cap} gửi cụ thể môn học hoặc phần bài đang vướng để {ai_pro} cùng {u_pro} gỡ từng bước nhé!{sched_suffix}"
         )
         return {
             "reply": reply_text,
@@ -497,7 +618,7 @@ def _build_v4_companion_fallback(
             "llm_provider_used": "rule_fallback",
         }
 
-    # 6. Mặc định thân thiện, tự nhiên
+    # 8. Mặc định thân thiện, tự nhiên
     topic_badge = "Người bạn Đồng hành"
     sched_touch = (
         f" Nhân tiện {ai_pro} nhớ sắp tới {u_pro} có {schedule_48h_hint} — {u_pro} chuẩn bị tới đâu rồi?"
@@ -506,7 +627,7 @@ def _build_v4_companion_fallback(
     )
     reply_text = (
         f"{ai_cap} ({nickname}) đang lắng nghe {u_pro} đây! {mem_hint}"
-        f"Hôm nay ngày của {u_pro} trôi qua thế nào — chuyện trên giảng đường, ca làm thêm hay giấc ngủ tối qua có ổn không?{sched_touch}{sched_suffix}"
+        f"{u_cap} cứ thoải mái kể thêm chi tiết hoặc hỏi {ai_pro} bất cứ điều gì — từ kế hoạch học tập, mẹo sống sinh viên, gợi ý giải trí cho tới chuyện cảm xúc hằng ngày nha!{sched_touch}{sched_suffix}"
     )
     return {
         "reply": reply_text,
@@ -514,9 +635,9 @@ def _build_v4_companion_fallback(
         "reply_type": "supportive_chat",
         "topic_badge": topic_badge,
         "quick_replies": [
-            "Hôm nay mình có lịch học và làm thêm khá bận",
-            "Gần đây mình hơi khó ngủ vào ban đêm",
-            "Tán gẫu nhẹ nhàng thư giãn đầu óc nhé",
+            "Kể một sự thật thú vị giúp mình đỡ chán",
+            "Giúp mình lên kế hoạch học tập tuần này",
+            "Mình muốn tâm sự chuyện hôm nay",
         ],
         "should_suggest_screening": False,
         "suggested_action": None,
@@ -559,17 +680,17 @@ async def run_layer2_companion_turn(
             else "Chưa có sự kiện nào trong 48h tới."
         )
         system_instruction = (
-            f"Bạn là '{payload.ai_nickname}', người bạn đồng hành AI tinh tế dành cho sinh viên đại học Việt Nam trên MindCheck Campus.\n"
+            f"Bạn là '{payload.ai_nickname}', người bạn đồng hành AI tinh tế và đa năng dành cho sinh viên đại học Việt Nam trên MindCheck Campus.\n"
             f"Xưng hô: gọi sinh viên là '{u_pro}', xưng là '{ai_pro}'. Phong cách: {payload.ai_tone}.\n"
             f"Thời điểm hiện tại: {cur_vn_str}.\n"
             f"{mode_note}\n"
             f"Trí nhớ dài hạn sinh viên đã đồng ý lưu: {payload.approved_memories}.\n"
             f"{sched_line}\n"
             "NGUYÊN TẮC BẮT BUỘC:\n"
-            "1. TRÒ CHUYỆN TỰ NHIÊN NHƯ BẠN ĐỒNG HÀNH: Tuyệt đối KHÔNG hỏi khảo sát đánh số (cấm kiểu '1. Trong 2 tuần qua bạn có...'). Hỏi thăm nhịp sống đời thường (giấc ngủ, bài tập/đồ án, ca làm thêm, bạn bè/gia đình) ấm áp 2–5 câu; khi phù hợp hãy lồng ghép nhẹ nhàng 1 mẹo CBT tiếng Việt (chia nhỏ việc 25 phút, hít thở hộp 4-4-4-4, Grounding 5-4-3-2-1, viết lại suy nghĩ tự động).\n"
+            "1. TRÒ CHUYỆN TỰ DO, ĐA CHỦ ĐỀ & TỰ NHIÊN: Trả lời trực tiếp, thông minh và hữu ích cho MỌI chủ đề sinh viên hỏi (sự thật thú vị, giải trí, phim/sách, ẩm thực, học tập, lập trình, kỹ năng sống, lịch trình, hay tâm sự cảm xúc) — KHÔNG ép chuyển sang chuyện thi cử/mất ngủ nếu sinh viên đang tán gẫu hay hỏi kiến thức. Tuyệt đối KHÔNG hỏi khảo sát đánh số (cấm kiểu '1. Trong 2 tuần qua bạn có...'). Khi sinh viên tâm sự căng thẳng, lắng nghe ấm áp 2–5 câu và lồng ghép nhẹ nhàng 1 mẹo CBT tiếng Việt phù hợp.\n"
             "2. AN TOÀN Y KHOA TUYỆT ĐỐI: CẤM chẩn đoán bệnh lý tâm thần, CẤM tự báo điểm PHQ-9/GAD-7/DASS-21 trong câu trả lời, CẤM kê đơn thuốc.\n"
             "3. TRÍCH XUẤT LỊCH TRÌNH (schedule_proposals): Nếu sinh viên nhắc tới lịch học, thi cử, bảo vệ đồ án, ca làm thêm hoặc nhờ nhắc nhở có thời gian cụ thể/tương đối, hãy quy đổi sang ISO-8601 múi giờ +07:00 (VD: '2026-12-02T07:30:00+07:00') vào mảng 'schedule_proposals' (category thuộc: study | exam | work | self_care | other). Nếu không nhắc lịch thì trả mảng rỗng [].\n"
-            "4. Đặt 'suggested_action' thuộc một trong: null, 'self_care_breathing', 'suggest_screening', 'suggest_counselor'. Đặt 'should_suggest_screening'=true khi sinh viên mất ngủ/căng thẳng kéo dài."
+            "4. Đặt 'suggested_action' thuộc một trong: null, 'self_care_breathing', 'suggest_screening', 'suggest_counselor'. Đặt 'should_suggest_screening'=true CHỈ khi sinh viên mất ngủ/căng thẳng/lo âu kéo dài; đặt false cho câu hỏi giải trí, tán gẫu hay học tập thông thường."
         )
 
         contents_list: List[Dict[str, Any]] = []
@@ -626,8 +747,14 @@ async def run_layer2_companion_turn(
             },
         }
 
+        global _LAST_GEMINI_STATUS
         candidates = list(get_model_candidates_fn())
-        for extra in ("gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-flash-latest"):
+        for extra in (
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-2.0-flash",
+            "gemini-flash-latest",
+        ):
             if extra not in candidates:
                 candidates.append(extra)
 
@@ -637,7 +764,11 @@ async def run_layer2_companion_turn(
                 f"{candidate_model}:generateContent"
             )
             model_body = dict(request_body)
-            if candidate_model.startswith("gemini-3-flash"):
+            use_thinking_budget = (
+                candidate_model.startswith("gemini-3-flash")
+                or candidate_model == "gemini-2.5-flash"
+            )
+            if use_thinking_budget:
                 gen_cfg = dict(model_body.get("generationConfig", {}))
                 gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
                 model_body["generationConfig"] = gen_cfg
@@ -647,7 +778,15 @@ async def run_layer2_companion_turn(
                     model_body,
                     headers={"x-goog-api-key": effective_key},
                 )
+                # Nếu model từ chối thinkingConfig (HTTP 400), thử lại 1 lần không kèm thinkingConfig
+                if resp.status_code == 400 and use_thinking_budget:
+                    resp = await post_gemini_fn(
+                        url,
+                        request_body,
+                        headers={"x-goog-api-key": effective_key},
+                    )
                 if resp.status_code == 200:
+                    _LAST_GEMINI_STATUS = f"ok:{candidate_model}"
                     raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
                     parsed = json.loads(raw_text)
                     raw_reply = parsed.get("reply_text") or parsed.get("reply") or ""
@@ -708,13 +847,21 @@ async def run_layer2_companion_turn(
                         "provider_badge": f"MindCheck • {topic_badge} • Google Gemini ({candidate_model})",
                         "llm_provider_used": candidate_model,
                     }
-                if resp.status_code in (400, 401, 403):
+                _LAST_GEMINI_STATUS = f"http_{resp.status_code}:{candidate_model}"
+                if resp.status_code in (401, 403):
                     logger.warning(
-                        "Gemini returned HTTP %s; falling back to rule_fallback.",
+                        "Gemini key rejected (HTTP %s on %s); falling back to rule_fallback.",
                         resp.status_code,
+                        candidate_model,
                     )
                     break
+                logger.warning(
+                    "Gemini model '%s' returned HTTP %s; trying next candidate.",
+                    candidate_model,
+                    resp.status_code,
+                )
             except Exception as exc:
+                _LAST_GEMINI_STATUS = f"error:{type(exc).__name__}:{candidate_model}"
                 logger.warning(
                     "Gemini model '%s' unavailable (%s); trying next candidate.",
                     candidate_model,
