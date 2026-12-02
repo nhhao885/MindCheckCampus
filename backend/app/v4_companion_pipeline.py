@@ -752,17 +752,25 @@ async def run_layer2_companion_turn(
         for extra in (
             "gemini-2.5-flash",
             "gemini-2.5-flash-lite",
-            "gemini-2.0-flash",
             "gemini-flash-latest",
         ):
             if extra not in candidates:
                 candidates.append(extra)
 
+        is_vertex_express_key = effective_key.startswith("AQ.")
+        attempt_statuses: List[str] = []
+
         for candidate_model in candidates:
-            url = (
-                f"https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{candidate_model}:generateContent"
-            )
+            if is_vertex_express_key:
+                url = (
+                    f"https://aiplatform.googleapis.com/v1/publishers/google/models/"
+                    f"{candidate_model}:generateContent"
+                )
+            else:
+                url = (
+                    f"https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{candidate_model}:generateContent"
+                )
             model_body = dict(request_body)
             use_thinking_budget = (
                 candidate_model.startswith("gemini-3-flash")
@@ -847,21 +855,35 @@ async def run_layer2_companion_turn(
                         "provider_badge": f"MindCheck • {topic_badge} • Google Gemini ({candidate_model})",
                         "llm_provider_used": candidate_model,
                     }
-                _LAST_GEMINI_STATUS = f"http_{resp.status_code}:{candidate_model}"
-                if resp.status_code in (401, 403):
+                err_code = ""
+                try:
+                    err_obj = resp.json().get("error", {})
+                    err_code = str(err_obj.get("status") or "").strip()[:32]
+                    details = err_obj.get("details") or []
+                    for d in details:
+                        if isinstance(d, dict) and d.get("reason"):
+                            err_code = str(d["reason"]).strip()[:32]
+                            break
+                except Exception:
+                    err_code = ""
+                tag = f"{candidate_model}:{resp.status_code}" + (f"/{err_code}" if err_code else "")
+                attempt_statuses.append(tag)
+                _LAST_GEMINI_STATUS = " | ".join(attempt_statuses)
+                if resp.status_code in (401, 403) or err_code == "API_KEY_INVALID":
                     logger.warning(
-                        "Gemini key rejected (HTTP %s on %s); falling back to rule_fallback.",
-                        resp.status_code,
-                        candidate_model,
+                        "Gemini key rejected (%s); falling back to rule_fallback.",
+                        tag,
                     )
                     break
                 logger.warning(
-                    "Gemini model '%s' returned HTTP %s; trying next candidate.",
+                    "Gemini model '%s' returned %s; trying next candidate.",
                     candidate_model,
-                    resp.status_code,
+                    tag,
                 )
             except Exception as exc:
-                _LAST_GEMINI_STATUS = f"error:{type(exc).__name__}:{candidate_model}"
+                tag = f"{candidate_model}:{type(exc).__name__}"
+                attempt_statuses.append(tag)
+                _LAST_GEMINI_STATUS = " | ".join(attempt_statuses)
                 logger.warning(
                     "Gemini model '%s' unavailable (%s); trying next candidate.",
                     candidate_model,
