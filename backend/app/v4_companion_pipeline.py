@@ -417,14 +417,20 @@ def _build_v4_companion_fallback(
             "llm_provider_used": "rule_fallback",
         }
 
-    # 4. Giấc ngủ, Căng thẳng đồ án / thi cử, Mệt mỏi kéo dài (Tự nhiên, ấm áp, KHÔNG câu hỏi khảo sát đánh số)
+    # 4. Giấc ngủ, Căng thẳng đồ án / thi cử, Mệt mỏi kéo dài (dùng word-boundary tránh khớp nhầm 'thi' trong 'giải thích' hay 'ngu' trong 'người')
+    def _has_word(phrase: str) -> bool:
+        return bool(re.search(rf"\b{re.escape(phrase)}\b", unacc))
+
     if any(
-        w in unacc
+        _has_word(w)
         for w in (
             "ngu",
+            "mat ngu",
+            "kho ngu",
             "met",
             "ap luc",
             "thi",
+            "thi cu",
             "lo au",
             "lo lang",
             "kiet suc",
@@ -436,7 +442,7 @@ def _build_v4_companion_fallback(
             "bon chon",
         )
     ):
-        is_study_load = any(w in unacc for w in ("thi", "deadline", "do an", "mon", "diem", "bai tap"))
+        is_study_load = any(_has_word(w) for w in ("thi", "thi cu", "deadline", "do an", "mon", "diem", "bai tap"))
         topic_badge = "Nhịp sống & Cảm xúc" if is_study_load else "Tâm sự & Đồng hành"
         cand_text = (
             f"Đang chịu áp lực học tập/đồ án ({text.strip()[:55]})."

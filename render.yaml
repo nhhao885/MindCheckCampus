@@ -9,7 +9,8 @@ services:
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     plan: free
-    region: singapore
+    # Dùng Oregon (US West) thay vì Singapore vì dải IP Render Singapore thường bị Google Gemini API Free Tier chặn 400 FAILED_PRECONDITION
+    region: oregon
     healthCheckPath: /v1/ping
     envVars:
       - key: MINDCHECK_ENV
