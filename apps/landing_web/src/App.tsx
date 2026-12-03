@@ -8,8 +8,33 @@ import { StickerGallerySection } from './components/StickerGallerySection';
 import { StackedFeaturesSection } from './components/StackedFeaturesSection';
 import { PrivacyAndCampusSection } from './components/PrivacyAndCampusSection';
 import { FaqAndCtaFooter } from './components/FaqAndCtaFooter';
+import { LedStageVisual } from './components/LedStageVisual';
+
+function isLedVisualRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  return path === '/led' || hash === 'led' || params.get('mode') === 'led';
+}
 
 export const App: React.FC = () => {
+  const [isLedMode, setIsLedMode] = useState<boolean>(() => isLedVisualRoute());
+
+  useEffect(() => {
+    const syncRoute = () => setIsLedMode(isLedVisualRoute());
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
+
+  return isLedMode ? <LedStageVisual /> : <LandingHome />;
+};
+
+const LandingHome: React.FC = () => {
   // Mặc định Sáng ấm áp (A5), hỗ trợ lưu lựa chọn chế độ Đêm
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
