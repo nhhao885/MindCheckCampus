@@ -21,9 +21,9 @@ services:
       - key: LLM_PROVIDER
         value: gemini
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
       - key: GEMINI_FALLBACK_MODELS
-        value: gemini-2.5-flash-lite,gemini-flash-latest
+        value: gemini-flash-lite-latest,gemini-3.1-flash-lite,gemini-3-flash-preview,gemini-flash-latest
       - key: CALENDAR_MODE
         value: sandbox
       # Cho phép các domain Vercel chính thức & preview gọi API (có thể khóa chặt về 1 domain cụ thể sau khi có URL Vercel)

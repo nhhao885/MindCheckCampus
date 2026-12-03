@@ -750,27 +750,22 @@ async def run_layer2_companion_turn(
         global _LAST_GEMINI_STATUS
         candidates = list(get_model_candidates_fn())
         for extra in (
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite",
+            "gemini-3.5-flash-lite",
+            "gemini-flash-lite-latest",
+            "gemini-3.1-flash-lite",
+            "gemini-3-flash-preview",
             "gemini-flash-latest",
         ):
             if extra not in candidates:
                 candidates.append(extra)
 
-        is_vertex_express_key = effective_key.startswith("AQ.")
         attempt_statuses: List[str] = []
 
         for candidate_model in candidates:
-            if is_vertex_express_key:
-                url = (
-                    f"https://aiplatform.googleapis.com/v1/publishers/google/models/"
-                    f"{candidate_model}:generateContent"
-                )
-            else:
-                url = (
-                    f"https://generativelanguage.googleapis.com/v1beta/models/"
-                    f"{candidate_model}:generateContent"
-                )
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{candidate_model}:generateContent"
+            )
             model_body = dict(request_body)
             use_thinking_budget = (
                 candidate_model.startswith("gemini-3-flash")
